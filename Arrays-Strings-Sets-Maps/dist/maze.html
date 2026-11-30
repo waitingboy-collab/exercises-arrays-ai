@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Maze · Rado Arrays Lab</title>
 <meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%23fff' stroke='%2344587A' stroke-width='2.4'/%3E%3Cpath d='M10 11v10M16 11v10M22 11v10' stroke='%2344587A' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='21' r='2.8' fill='%23C8232C'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Golos+Text:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -376,7 +377,7 @@ html.fx .tilt.rolling .glare{opacity:.3}
   .slider input{width:clamp(110px,14vw,150px);accent-color:var(--accent);height:var(--tap);cursor:pointer}
   .slider output{font:600 1rem var(--font-mono);font-variant-numeric:tabular-nums;min-width:2ch}
   .mode{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:calc(var(--radius-ctl) + 3px);background:color-mix(in srgb,var(--ink) 5%,transparent)}
-  .mode .btn{border:0;background:transparent;box-shadow:none;padding:0 14px;min-height:calc(var(--tap) - 6px)}
+  .mode .btn{border:0;background:transparent;box-shadow:none;padding:0 14px;min-height:var(--tap)}
   .mode .btn[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px -6px rgba(0,0,0,.2)}
   .mode .btn:hover{transform:none}
   .swatch{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
@@ -408,7 +409,7 @@ html.fx .tilt.rolling .glare{opacity:.3}
 
   /* variant skins */
   html[data-fx="blueprint"] .cell.wall{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 1.5px,transparent 1.5px 5px)}
-  html[data-fx="blueprint"] .cell.path{font-family:var(--font-note);font-size:calc(var(--cell) * .9);color:var(--pen)}
+  html[data-fx="blueprint"] .cell.path{font-family:var(--font-note);font-size:calc(var(--cell) * .9);color:#A51A22} /* pen red, darkened for AA on the yellow marker */
   html[data-fx="liquid"] .cell{box-shadow:inset 0 0 0 1px rgba(147,72,31,.12)}
   html[data-fx="liquid"] .cell.wall{box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.12)}
   html[data-fx="liquid"] .cell.path{box-shadow:inset 0 0 0 1px rgba(147,72,31,.25)}

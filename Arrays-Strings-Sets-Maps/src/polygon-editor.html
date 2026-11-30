@@ -62,6 +62,8 @@
   .map-card{padding:0;overflow:hidden;isolation:isolate;min-height:0}
   #map{width:100%;height:100%;background:var(--surface)}
   .leaflet-container{font-family:var(--font-ui)}
+  /* Positron-like light grey from plain OSM tiles (only the tile pane, markers keep their colours) */
+  #map.tiles-soft .leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.78)}
   .leaflet-bar{border:1px solid var(--line)!important;box-shadow:var(--shadow)!important;border-radius:var(--radius-ctl)!important;overflow:hidden}
   .leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important;color:var(--ink)!important;background:var(--surface)!important}
   @media (pointer:coarse){ .leaflet-bar a{width:var(--tap)!important;height:var(--tap)!important;line-height:var(--tap)!important} }
@@ -210,11 +212,22 @@
 
     // ---------------- Map setup ----------------
     const map = L.map('map').setView([42.6977, 23.3219], 13); // Sofia, Bulgaria
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-        maxZoom: 20,
-        subdomains: 'abcd',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-    }).addTo(map);
+
+    // Light tiles. CARTO Positron now watermarks every tile requested without an API key
+    // ("API KEY REQUIRED"), so it is opt-in: paste your keyed Positron tile URL here
+    // (see carto.com/basemaps). Left empty, OpenStreetMap tiles are used and toned down
+    // with a CSS filter (.tiles-soft) to a Positron-like light grey.
+    const CARTO_POSITRON_URL = '';
+    const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+    if (CARTO_POSITRON_URL) {
+        L.tileLayer(CARTO_POSITRON_URL, {
+            maxZoom: 20, subdomains: 'abcd',
+            attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        }).addTo(map);
+    } else {
+        document.getElementById('map').classList.add('tiles-soft');
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM_ATTR }).addTo(map);
+    }
 
     // One polygon shape that we update instead of recreating.
     const polygonLayer = L.polygon([], {
