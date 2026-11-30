@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="bg" data-fx-default="liquid" data-title-bg="Баланс · Rado Arrays Lab" data-title-en="Balancer · Rado Arrays Lab">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Balancer · Rado Arrays Lab</title>
+<!-- @inline fx/head.html -->
+<style>
+  .bal-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:clamp(16px,2.4vw,24px);align-items:stretch}
+  @media (max-width:860px){ .bal-top{grid-template-columns:1fr} }
+
+  /* ---------- scale ---------- */
+  .scale-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--s2);overflow:hidden}
+  .scale-svg{width:100%;max-width:560px;height:auto;display:block;overflow:visible}
+  .sc-shadow{fill:color-mix(in srgb,var(--ink) 9%,transparent)}
+  .sc-base{fill:var(--ink);opacity:.86}
+  .sc-post{fill:url(#postGrad)}
+  .post-a{stop-color:var(--ink);stop-opacity:.55}.post-b{stop-color:var(--ink);stop-opacity:.85}
+  .sc-beam{fill:var(--ink)}
+  .sc-tick{stroke:var(--surface);stroke-width:1.5;opacity:.5}
+  .sc-hook{fill:var(--surface);stroke:var(--ink);stroke-width:2.5}
+  .sc-string{stroke:var(--muted);stroke-width:1.6;fill:none;stroke-linecap:round}
+  .sc-dish{stroke:rgba(0,0,0,.08);stroke-width:1}
+  .sc-pan.l .sc-dish{fill:var(--side-l)}.sc-pan.r .sc-dish{fill:var(--side-r)}
+  .sc-rim{fill:none;stroke:rgba(255,255,255,.35);stroke-width:2;stroke-linecap:round}
+  .sc-sum{fill:#fff;font:600 17px var(--font-mono);text-anchor:middle;dominant-baseline:middle;font-variant-numeric:tabular-nums}
+  .sc-sum-label{fill:#fff;font:500 10px var(--font-mono);text-anchor:middle;letter-spacing:.12em;opacity:.85}
+  .sc-pivot-ring{fill:none;stroke:var(--accent);stroke-width:2;opacity:.35;transform-box:fill-box;transform-origin:center}
+  .sc-pivot-c{fill:var(--accent);transition:fill .4s}
+  .sc-pivot-t{fill:var(--on-accent);font:600 15px var(--font-mono);text-anchor:middle;dominant-baseline:central;transition:fill .4s}
+  .scale-card.balanced .sc-pivot-c{fill:var(--ok)}
+  .scale-card.balanced .sc-pivot-t{fill:#fff}
+  .scale-card.balanced .sc-pivot-ring{stroke:var(--ok);opacity:.6;animation:ring 2.4s var(--ease-out) infinite}
+  @keyframes ring{0%{transform:scale(1);opacity:.6}70%,100%{transform:scale(1.7);opacity:0}}
+  html[data-fx="blueprint"] .sc-beam,html[data-fx="blueprint"] .sc-base{fill:var(--accent)}
+  html[data-fx="blueprint"] .post-a,html[data-fx="blueprint"] .post-b{stop-color:var(--accent)}
+  html[data-fx="liquid"] .sc-beam{fill:#5C3A22}
+
+  .status{display:inline-flex;align-items:center;gap:10px;min-height:var(--tap);padding:0 20px;border-radius:999px;font-weight:600;
+    background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--muted);text-align:center}
+  .status.balanced{background:var(--ok-soft);color:var(--ok)}
+  .status.pop{animation:pop .55s var(--ease-spring)}
+  @keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+  .status .num{font-weight:600}
+
+  .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .bit{position:absolute;width:9px;height:14px;border-radius:2px;left:var(--x);top:var(--y);opacity:0;
+    animation:burst 1.2s cubic-bezier(.15,.7,.3,1) forwards;animation-delay:var(--dl)}
+  @keyframes burst{0%{opacity:1;transform:translate(-50%,-50%) rotate(0) scale(.6)}
+    100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(1)}}
+
+  /* ---------- stats ---------- */
+  .bal-stats{display:grid;gap:clamp(16px,2.4vw,24px);grid-template-rows:repeat(3,1fr)}
+  @media (max-width:860px){ .bal-stats{grid-template-columns:repeat(3,1fr);grid-template-rows:none} }
+  @media (max-width:520px){ .bal-stats{grid-template-columns:1fr 1fr} .bal-stats .stat:last-child{grid-column:1 / -1} }
+  .stat .swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
+  .stat-num.ok{color:var(--ok)}
+
+  /* ---------- columns ---------- */
+  .columns{display:grid;grid-template-columns:1fr minmax(200px,.72fr) 1fr;gap:clamp(16px,2.4vw,24px);margin-top:clamp(16px,2.4vw,24px)}
+  @media (max-width:860px){ .columns{grid-template-columns:1fr} }
+  .col{display:flex;flex-direction:column;gap:var(--s2);border-top:4px solid var(--line)}
+  .col.left{border-top-color:var(--side-l)}.col.mid{border-top-color:var(--accent)}.col.right{border-top-color:var(--side-r)}
+  .col .card-title .badge{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+  .add-row{display:flex;gap:var(--s1)}
+  .items{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
+  .items li{display:flex;gap:var(--s1);align-items:center;animation:itemIn .35s var(--ease-out)}
+  @keyframes itemIn{from{opacity:0;transform:translateY(-6px)}}
+  .items .idx{width:28px;flex:none;text-align:right;color:var(--muted);font:500 .8rem var(--font-mono)}
+  .empty{color:var(--muted);font-style:italic;font-size:.92rem;padding:8px 0}
+  .mid-value{min-height:76px;font-size:2rem;text-align:center;font-weight:600}
+  .hint{color:var(--muted);font-size:.88rem}
+
+  /* ---------- array line ---------- */
+  .array-card{margin-top:clamp(16px,2.4vw,24px)}
+  .array-line{margin-top:var(--s2);font:500 clamp(.95rem,.9rem + .3vw,1.15rem)/1.7 var(--font-mono);font-variant-numeric:tabular-nums;word-break:break-word;color:var(--muted)}
+  .array-line .l{color:var(--side-l);font-weight:600}.array-line .r{color:var(--side-r);font-weight:600}
+  .array-line .m{color:var(--on-accent);background:var(--accent);padding:1px 7px;border-radius:var(--radius-ctl);font-weight:600}
+  .array-line .arrow{color:var(--ok);font-weight:600}
+  .array-note{position:absolute;right:24px;top:-18px;font-size:1.45rem;transform:rotate(-4deg)}
+  @media (prefers-reduced-motion:reduce){ .bit{display:none} }
+</style>
+</head>
+<body data-page="balancer">
+<!-- @inline fx/topbar.html -->
+
+<main id="main" class="wrap" tabindex="-1">
+  <header class="page-head">
+    <p class="eyebrow">06 · Balancer</p>
+    <h1 class="page-title"><span lang="bg">Везната на масива</span><span lang="en">The array balance</span></h1>
+    <p class="lede">
+      <span lang="bg">Средният елемент е балансиращ, когато сумата на числата вляво от него е равна на сумата вдясно.</span>
+      <span lang="en">The middle element is balanced when the sum of the numbers on its left equals the sum on its right.</span>
+    </p>
+  </header>
+
+  <div class="bal-top">
+    <!-- Weighing scale: working area, stays flat -->
+    <section class="fx-card fx-flat scale-card no-ink" id="scaleCard" aria-labelledby="scaleTitle">
+      <h2 class="sr-only" id="scaleTitle"><span lang="bg">Везна</span><span lang="en">Scale</span></h2>
+      <svg class="scale-svg" viewBox="0 0 480 300" aria-hidden="true">
+        <defs>
+          <linearGradient id="postGrad" x1="0" x2="1"><stop offset="0" class="post-a"/><stop offset="1" class="post-b"/></linearGradient>
+        </defs>
+        <ellipse class="sc-shadow" cx="240" cy="288" rx="130" ry="8"/>
+        <path class="sc-base" d="M156 288c0-14 10-22 26-22h116c16 0 26 8 26 22z"/>
+        <rect class="sc-post" x="233" y="100" width="14" height="170" rx="7"/>
+        <g id="beam">
+          <rect class="sc-beam" x="58" y="90" width="364" height="12" rx="6"/>
+          <path class="sc-tick" d="M100 93v6M130 93v6M160 93v6M190 93v6M290 93v6M320 93v6M350 93v6M380 93v6"/>
+          <circle class="sc-hook" cx="70" cy="96" r="5.5"/>
+          <circle class="sc-hook" cx="410" cy="96" r="5.5"/>
+        </g>
+        <g class="sc-pan l" id="panL" transform="translate(70 96)">
+          <path class="sc-string" d="M0 0-60 94M0 0l60 94"/>
+          <path class="sc-dish" d="M-72 94h144c-6 26-38 40-72 40s-66-14-72-40z"/>
+          <path class="sc-rim" d="M-60 100c10 14 30 22 60 22"/>
+          <text class="sc-sum-label" y="106">Σ</text>
+          <text class="sc-sum" id="panLeft" y="122">0</text>
+        </g>
+        <g class="sc-pan r" id="panR" transform="translate(410 96)">
+          <path class="sc-string" d="M0 0-60 94M0 0l60 94"/>
+          <path class="sc-dish" d="M-72 94h144c-6 26-38 40-72 40s-66-14-72-40z"/>
+          <path class="sc-rim" d="M-60 100c10 14 30 22 60 22"/>
+          <text class="sc-sum-label" y="106">Σ</text>
+          <text class="sc-sum" id="panRight" y="122">0</text>
+        </g>
+        <circle class="sc-pivot-ring" cx="240" cy="96" r="30"/>
+        <circle class="sc-pivot-c" cx="240" cy="96" r="26"/>
+        <text class="sc-pivot-t" id="pivot" x="240" y="96">0</text>
+      </svg>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="confetti" id="confetti" aria-hidden="true"></div>
+    </section>
+
+    <aside class="bal-stats" data-i18n="aria-label:Суми|Sums">
+      <div class="fx-card stat">
+        <span class="stat-label"><span class="swatch" style="background:var(--side-l)"></span><span lang="bg">Сума вляво</span><span lang="en">Left sum</span></span>
+        <span class="stat-num" id="statLeft">0</span>
+        <span class="stat-sub" id="statLeftN"></span>
+      </div>
+      <div class="fx-card stat">
+        <span class="stat-label"><span class="swatch" style="background:var(--side-r)"></span><span lang="bg">Сума вдясно</span><span lang="en">Right sum</span></span>
+        <span class="stat-num" id="statRight">0</span>
+        <span class="stat-sub" id="statRightN"></span>
+      </div>
+      <div class="fx-card stat">
+        <span class="stat-label" id="statDiffLabel"></span>
+        <span class="stat-num" id="statDiff">0</span>
+        <span class="stat-sub" id="statDiffSub"></span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Three columns: left list | middle element | right list (working areas, flat) -->
+  <section class="columns" data-i18n="aria-label:Числа|Numbers">
+    <div class="fx-card fx-flat col left">
+      <h2 class="card-title"><span lang="bg">Лява страна</span><span lang="en">Left side</span> <span class="badge neutral">Σ <b id="leftSum">0</b></span></h2>
+      <form class="add-row" id="leftForm">
+        <input class="field" type="number" id="leftInput" step="any" required data-i18n="placeholder:Число|Number;aria-label:Ново число вляво|New number on the left">
+        <button class="btn btn-primary" type="submit"><span lang="bg">Добави</span><span lang="en">Add</span></button>
+      </form>
+      <ul class="items" id="leftList"></ul>
+    </div>
+
+    <div class="fx-card fx-flat col mid">
+      <h2 class="card-title"><label for="middleInput"><span lang="bg">Среден елемент</span><span lang="en">Middle element</span></label></h2>
+      <input type="number" class="field mid-value" id="middleInput" step="any" value="0">
+      <p class="hint"><span lang="bg">Балансиращият елемент не се брои към нито една страна.</span><span lang="en">The balancer element is not counted on either side.</span></p>
+    </div>
+
+    <div class="fx-card fx-flat col right">
+      <h2 class="card-title"><span lang="bg">Дясна страна</span><span lang="en">Right side</span> <span class="badge neutral">Σ <b id="rightSum">0</b></span></h2>
+      <form class="add-row" id="rightForm">
+        <input class="field" type="number" id="rightInput" step="any" required data-i18n="placeholder:Число|Number;aria-label:Ново число вдясно|New number on the right">
+        <button class="btn btn-primary" type="submit"><span lang="bg">Добави</span><span lang="en">Add</span></button>
+      </form>
+      <ul class="items" id="rightList"></ul>
+    </div>
+  </section>
+
+  <section class="fx-card array-card" aria-labelledby="arrTitle">
+    <p class="pen-note array-note" aria-hidden="true">index = left.length</p>
+    <h2 class="card-title" id="arrTitle"><span lang="bg">Целият масив, както го вижда Judge</span><span lang="en">The whole array, as Judge sees it</span></h2>
+    <p class="array-line" id="arrayLine"></p>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>Радослав Чакъров · Aerial videography enthusiast</span>
+    <a href="https://github.com/waitingboy-collab" rel="noopener">github.com/waitingboy-collab</a>
+  </div>
+</footer>
+
+<!-- @inline fx/scripts.html -->
+<script>
+    const t = (bg, en) => RadoFX.t(bg, en);
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ---------------- State ----------------
+    // Each side is a plain array of numbers. Everything on screen is derived from these.
+    const state = {
+        left: [10, 5, 5],
+        middle: 99,
+        right: [3, 4, 2, 5, 1, 1, 4]
+    };
+
+    const MAX_ANGLE = 18; // degrees, maximum tilt of the beam
+
+    // Sum of an array with reduce(): acc starts at 0, each number is added to it.
+    const sum = arr => arr.reduce((acc, n) => acc + n, 0);
+
+    // Avoid floating point noise like 0.30000000000000004 in the UI.
+    const fmt = n => Number.isInteger(n) ? String(n) : String(+n.toFixed(6));
+
+    // ---------------- Spring-driven scale ----------------
+    // The beam angle follows a damped spring towards the target angle, so the scale
+    // overshoots a little and settles like a real one. Pans always hang straight down.
+    const PIVOT = { x: 240, y: 96 }, ARM = 170;
+    const beam = document.getElementById('beam');
+    const panL = document.getElementById('panL');
+    const panR = document.getElementById('panR');
+    const spring = { angle: 0, vel: 0, target: 0, raf: 0, last: 0 };
+
+    function drawAngle(deg) {
+        const rad = deg * Math.PI / 180, cx = Math.cos(rad) * ARM, cy = Math.sin(rad) * ARM;
+        beam.setAttribute('transform', `rotate(${deg.toFixed(3)} ${PIVOT.x} ${PIVOT.y})`);
+        panL.setAttribute('transform', `translate(${(PIVOT.x - cx).toFixed(2)} ${(PIVOT.y - cy).toFixed(2)})`);
+        panR.setAttribute('transform', `translate(${(PIVOT.x + cx).toFixed(2)} ${(PIVOT.y + cy).toFixed(2)})`);
+    }
+    function stepSpring(now) {
+        const dt = Math.min(0.032, (now - (spring.last || now)) / 1000 || 0.016);
+        spring.last = now;
+        const K = 70, C = 7.5; // stiffness, damping: slightly under-damped → one soft overshoot
+        const acc = -K * (spring.angle - spring.target) - C * spring.vel;
+        spring.vel += acc * dt;
+        spring.angle += spring.vel * dt;
+        drawAngle(spring.angle);
+        if (Math.abs(spring.angle - spring.target) < 0.01 && Math.abs(spring.vel) < 0.01) {
+            spring.angle = spring.target; spring.vel = 0; drawAngle(spring.angle);
+            spring.raf = 0; spring.last = 0;
+            return;
+        }
+        spring.raf = requestAnimationFrame(stepSpring);
+    }
+    function setTarget(deg, instant) {
+        spring.target = deg;
+        if (instant || reduceMotion || document.hidden) {
+            cancelAnimationFrame(spring.raf); spring.raf = 0; spring.last = 0;
+            spring.angle = deg; spring.vel = 0; drawAngle(deg);
+            return;
+        }
+        if (!spring.raf) spring.raf = requestAnimationFrame(stepSpring);
+    }
+
+    // ---------------- Celebration ----------------
+    const scaleCard = document.getElementById('scaleCard');
+    const confetti = document.getElementById('confetti');
+    let wasBalanced = null;
+    function celebrate() {
+        if (reduceMotion) return;
+        const svg = scaleCard.querySelector('svg').getBoundingClientRect();
+        const card = scaleCard.getBoundingClientRect();
+        const x = svg.left - card.left + svg.width * (PIVOT.x / 480);
+        const y = svg.top - card.top + svg.height * (PIVOT.y / 300);
+        const colors = ['--ok', '--accent', '--mark', '--side-r', '--side-l'].map(v => RadoFX.css(v));
+        confetti.innerHTML = '';
+        for (let i = 0; i < 22; i++) {
+            const b = document.createElement('span');
+            const a = (i / 22) * Math.PI * 2 + Math.random() * .4, d = 90 + Math.random() * 110;
+            b.className = 'bit';
+            b.style.cssText = `--x:${x}px;--y:${y}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 30}px;` +
+                `--rot:${(Math.random() * 720 - 360) | 0}deg;--dl:${(Math.random() * 80) | 0}ms;background:${colors[i % colors.length]}`;
+            confetti.appendChild(b);
+        }
+        setTimeout(() => { confetti.innerHTML = ''; }, 1500);
+    }
+
+    // ---------------- Rendering ----------------
+    function renderList(side) {
+        const ul = document.getElementById(side + 'List');
+        ul.innerHTML = '';
+
+        if (state[side].length === 0) {
+            const li = document.createElement('li');
+            li.className = 'empty';
+            li.textContent = t('Все още няма числа', 'No numbers yet');
+            ul.appendChild(li);
+            return;
+        }
+
+        // forEach gives us both the value and its index - the index is
+        // what we need for editing and for splice() when removing.
+        state[side].forEach((value, index) => {
+            const li = document.createElement('li');
+
+            const idx = document.createElement('span');
+            idx.className = 'idx';
+            idx.textContent = index + 1;
+
+            // Each item is an editable input, so changes update the scale instantly.
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.step = 'any';
+            input.className = 'field';
+            input.value = value;
+            input.setAttribute('aria-label', side === 'left'
+                ? t(`Число ${index + 1} вляво`, `Left number ${index + 1}`)
+                : t(`Число ${index + 1} вдясно`, `Right number ${index + 1}`));
+            input.addEventListener('input', () => {
+                const n = parseFloat(input.value);
+                state[side][index] = Number.isFinite(n) ? n : 0; // replace the element in place
+                update(false); // don't rebuild the list while the user is typing
+            });
+
+            const remove = document.createElement('button');
+            remove.className = 'btn btn-icon btn-danger';
+            remove.type = 'button';
+            remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+            remove.setAttribute('aria-label', t(`Премахни число ${index + 1}`, `Remove number ${index + 1}`));
+            remove.addEventListener('click', () => {
+                // splice(index, 1) removes exactly one element at that position (mutates the array).
+                state[side].splice(index, 1);
+                update(true);
+                // keep keyboard focus somewhere sensible after the row disappears
+                const rows = document.querySelectorAll(`#${side}List .btn-icon`);
+                (rows[Math.min(index, rows.length - 1)] || document.getElementById(side + 'Input')).focus();
+            });
+
+            li.append(idx, input, remove);
+            ul.appendChild(li);
+        });
+    }
+
+    function renderScale(instant) {
+        const leftSum = sum(state.left);
+        const rightSum = sum(state.right);
+        const diff = rightSum - leftSum;
+
+        document.getElementById('leftSum').textContent = fmt(leftSum);
+        document.getElementById('rightSum').textContent = fmt(rightSum);
+        const fit = (el, s) => { el.textContent = s; el.style.fontSize = s.length > 9 ? '12px' : s.length > 6 ? '14px' : ''; };
+        fit(document.getElementById('panLeft'), fmt(leftSum));
+        fit(document.getElementById('panRight'), fmt(rightSum));
+        fit(document.getElementById('pivot'), fmt(state.middle));
+
+        // Tilt angle proportional to the relative difference, capped at MAX_ANGLE.
+        // Positive angle = clockwise = the right end goes down (right is heavier).
+        const scaleBase = Math.max(Math.abs(leftSum) + Math.abs(rightSum), 1);
+        const angle = Math.max(-1, Math.min(1, diff / scaleBase * 2)) * MAX_ANGLE;
+        setTarget(angle, instant);
+
+        const balanced = Math.abs(diff) < 1e-9;
+        const balanceIndex = state.left.length; // index of the middle element in the full array
+        scaleCard.classList.toggle('balanced', balanced);
+        const status = document.getElementById('status');
+        status.classList.toggle('balanced', balanced);
+        status.innerHTML = balanced
+            ? t(`Балансирано ✓ · индекс <span class="num">${balanceIndex}</span>`, `Balanced ✓ · index <span class="num">${balanceIndex}</span>`)
+            : (diff > 0 ? t('Дясната страна е по-тежка с ', 'Right side is heavier by ') : t('Лявата страна е по-тежка с ', 'Left side is heavier by '))
+              + `<span class="num">${fmt(Math.abs(diff))}</span>`;
+        if (wasBalanced === false && balanced) {
+            status.classList.remove('pop'); void status.offsetWidth; status.classList.add('pop');
+            celebrate();
+        }
+        wasBalanced = balanced;
+
+        // Stat cards
+        document.getElementById('statLeft').textContent = fmt(leftSum);
+        document.getElementById('statRight').textContent = fmt(rightSum);
+        const nums = n => t(`${n} ${n === 1 ? 'число' : 'числа'}`, `${n} number${n === 1 ? '' : 's'}`);
+        document.getElementById('statLeftN').textContent = nums(state.left.length);
+        document.getElementById('statRightN').textContent = nums(state.right.length);
+        const diffEl = document.getElementById('statDiff');
+        document.getElementById('statDiffLabel').textContent = balanced ? t('Индекс на баланса', 'Balance index') : t('Разлика', 'Difference');
+        diffEl.textContent = balanced ? String(balanceIndex) : fmt(Math.abs(diff));
+        diffEl.classList.toggle('ok', balanced);
+        document.getElementById('statDiffSub').textContent = balanced
+            ? t('лява сума = дясна сума', 'left sum = right sum')
+            : (diff > 0 ? t('в полза на дясната', 'in favour of the right') : t('в полза на лявата', 'in favour of the left'));
+
+        // Show the full array the way the Judge task sees it: [...left, middle, ...right].
+        // map() turns each number into an HTML span; join() glues them with commas.
+        const part = (arr, cls) => arr.map(n => `<span class="${cls}">${fmt(n)}</span>`);
+        const all = [...part(state.left, 'l'), `<span class="m">${fmt(state.middle)}</span>`, ...part(state.right, 'r')];
+        document.getElementById('arrayLine').innerHTML =
+            `[${all.join(', ')}]` + (balanced ? ` <span class="arrow">&rarr; ${t('индекс на баланса', 'balance index')} <b>${balanceIndex}</b></span>` : '');
+    }
+
+    // rebuildLists = false while typing inside a list item (keeps focus in that input).
+    function update(rebuildLists, instant) {
+        if (rebuildLists) {
+            renderList('left');
+            renderList('right');
+        }
+        renderScale(instant);
+    }
+
+    // ---------------- Events ----------------
+    function wireAddForm(side) {
+        const form = document.getElementById(side + 'Form');
+        const input = document.getElementById(side + 'Input');
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            const n = parseFloat(input.value);
+            if (!Number.isFinite(n)) return;
+            state[side].push(n); // push() appends to the end of the array
+            input.value = '';
+            input.focus();
+            update(true);
+        });
+    }
+    wireAddForm('left');
+    wireAddForm('right');
+
+    const middleInput = document.getElementById('middleInput');
+    middleInput.value = state.middle;
+    middleInput.addEventListener('input', () => {
+        const n = parseFloat(middleInput.value);
+        state.middle = Number.isFinite(n) ? n : 0;
+        update(false);
+    });
+
+    window.addEventListener('radolang', () => update(true, true));
+    update(true, true);
+</script>
+</body>
+</html>

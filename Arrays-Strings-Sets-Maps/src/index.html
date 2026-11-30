@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="bg" data-fx-default="blueprint" data-title-bg="Rado · Arrays Lab: масиви, които се виждат" data-title-en="Rado · Arrays Lab: arrays you can see">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rado · Arrays Lab</title>
+<meta name="description" content="Three small browser apps about arrays: a balance scale, a polygon editor and a BFS maze.">
+<!-- @inline fx/head.html -->
+<style>
+  /* ---------- hero ---------- */
+  .hero{position:relative;padding-block:clamp(56px,11vw,136px) clamp(40px,6vw,72px)}
+  .hero-title{font-size:clamp(2.9rem,.9rem + 7.4vw,7.4rem);line-height:.94;max-width:13ch;margin-top:var(--s3)}
+  .hero-sub{margin-top:var(--s3);max-width:52ch;font-size:clamp(1.05rem,.95rem + .5vw,1.35rem);color:var(--muted)}
+  .hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-top:var(--s5)}
+  .hero-cta .btn{min-height:52px;padding:0 24px;font-size:1rem}
+  .hero-cta .btn svg{width:18px;height:18px;transition:transform .3s var(--ease-out)}
+  .hero-cta .btn:hover svg{transform:translateY(3px)}
+  .hero-hint{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:.92rem}
+  .hero-hint kbd{font:500 .8rem var(--font-mono);padding:2px 7px;border:1px solid var(--line-strong);border-radius:var(--radius-ctl);background:var(--surface)}
+  .hero-note{position:absolute;right:clamp(16px,6vw,80px);top:clamp(80px,14vw,170px);font-size:clamp(1.4rem,1rem + 1vw,2rem);transform:rotate(-5deg);max-width:13ch;text-align:center}
+  .hero-note svg{display:block;width:90px;height:60px;margin:6px auto 0;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+  @media (max-width:900px){ .hero-note{position:static;transform:rotate(-3deg);margin-top:var(--s4);text-align:left} .hero-note svg{display:none} }
+
+  /* ---------- app cards ---------- */
+  .section-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s4)}
+  .section-head h2{font-size:clamp(1.7rem,1.2rem + 1.8vw,2.6rem)}
+  .apps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(16px,2.4vw,28px)}
+  .app-card{display:flex;flex-direction:column;gap:var(--s3);color:inherit;text-decoration:none;padding:clamp(16px,2vw,22px)}
+  .app-card:hover{box-shadow:var(--shadow-hover)}
+  .app-preview{position:relative;aspect-ratio:16/10;border-radius:var(--radius);overflow:hidden;
+    background:color-mix(in srgb,var(--accent-soft) 50%,var(--surface));border:1px solid var(--line);display:grid;place-items:center}
+  html[data-fx="blueprint"] .app-preview{background-color:#fff;background-image:linear-gradient(to right,rgba(68,88,122,.08) 1px,transparent 1px),linear-gradient(to bottom,rgba(68,88,122,.08) 1px,transparent 1px);background-size:12px 12px}
+  .app-preview svg{width:100%;height:100%}
+  .app-meta{display:flex;flex-direction:column;gap:6px;padding-inline:4px}
+  .app-meta h3{font-size:clamp(1.35rem,1.1rem + .8vw,1.75rem)}
+  .app-meta p{color:var(--muted)}
+  .app-foot{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding:0 4px 2px}
+  .app-open{font-weight:600;color:var(--accent)}
+  .app-arrow{display:grid;place-items:center;width:var(--tap);height:var(--tap);border-radius:var(--radius-ctl);background:var(--accent);color:var(--on-accent);
+    transition:transform .35s var(--ease-spring),background-color var(--theme-dur),border-radius var(--theme-dur)}
+  .app-arrow svg{width:20px;height:20px}
+  .app-card:hover .app-arrow,.app-card:focus-visible .app-arrow{transform:translateX(4px) rotate(-8deg)}
+
+  /* preview: balancer */
+  .pv-stroke{stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round}
+  .pv-beam{transform-box:view-box;transform-origin:120px 50px;animation:pvRock 5s var(--ease-out) infinite}
+  .pv-pan{transform-box:view-box;animation:pvRockInv 5s var(--ease-out) infinite}
+  .pv-pan.l{transform-origin:36px 50px}.pv-pan.r{transform-origin:204px 50px}
+  @keyframes pvRock{0%,100%{transform:rotate(0)}18%{transform:rotate(-9deg)}36%{transform:rotate(6deg)}52%{transform:rotate(-3deg)}66%,90%{transform:rotate(0)}}
+  @keyframes pvRockInv{0%,100%{transform:rotate(0)}18%{transform:rotate(9deg)}36%{transform:rotate(-6deg)}52%{transform:rotate(3deg)}66%,90%{transform:rotate(0)}}
+  .pv-fill-l{fill:var(--side-l)}.pv-fill-r{fill:var(--side-r)}.pv-fill-ink{fill:var(--ink)}.pv-fill-acc{fill:var(--accent)}
+  .pv-ok{fill:var(--ok)}.pv-bad{fill:var(--bad)}
+  /* preview: polygon */
+  .pv-poly{fill:color-mix(in srgb,var(--accent) 14%,transparent);stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;
+    stroke-dasharray:640;stroke-dashoffset:640;animation:pvDraw 6s var(--ease-out) infinite}
+  @keyframes pvDraw{0%{stroke-dashoffset:640;fill-opacity:0}35%{stroke-dashoffset:0;fill-opacity:0}50%,92%{stroke-dashoffset:0;fill-opacity:1}100%{stroke-dashoffset:0;fill-opacity:0}}
+  .pv-road{stroke:color-mix(in srgb,var(--ink) 12%,transparent);stroke-width:5;fill:none;stroke-linecap:round}
+  .pv-vert{fill:var(--surface);stroke:var(--accent);stroke-width:2.5}
+  .pv-dot{transform-box:fill-box;transform-origin:center;animation:pvPop 6s var(--ease-spring) infinite;animation-delay:var(--d)}
+  @keyframes pvPop{0%,45%{transform:scale(0)}55%,92%{transform:scale(1)}100%{transform:scale(0)}}
+  /* preview: maze */
+  .pv-maze{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;width:78%;padding:4px}
+  .pv-maze i{aspect-ratio:1;border-radius:var(--cell-radius);background:var(--cell-free);box-shadow:0 0 0 1px var(--line)}
+  html[data-fx="blueprint"] .pv-maze{gap:0;box-shadow:0 0 0 1px var(--grid-bg)}
+  html[data-fx="blueprint"] .pv-maze i{box-shadow:0 0 0 .5px var(--grid-bg)}
+  .pv-maze i.w{background:var(--cell-wall);box-shadow:none}
+  .pv-maze i.s{background:var(--ok);box-shadow:none}.pv-maze i.e{background:var(--bad);box-shadow:none}
+  .pv-maze i.p{animation:pvPath 5.5s linear infinite;animation-delay:calc(var(--k) * 110ms)}
+  @keyframes pvPath{0%{background:var(--cell-free)}4%,70%{background:var(--cell-path)}80%,100%{background:var(--cell-free)}}
+
+  /* ---------- how it works ---------- */
+  .how{margin-top:clamp(56px,9vw,112px)}
+  .how-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(16px,2.4vw,28px)}
+  .how-item{display:flex;flex-direction:column;gap:var(--s2)}
+  .how-num{font:600 .9rem var(--font-mono);color:var(--accent);letter-spacing:.06em}
+  .how-item h3{font-size:1.2rem}
+  .how-item p{color:var(--muted)}
+  .how-item code{display:block;margin-top:auto;padding:12px 14px;border-radius:var(--radius);background:color-mix(in srgb,var(--ink) 5%,transparent);
+    font:500 .86rem/1.5 var(--font-mono);color:var(--ink);overflow-x:auto;white-space:pre}
+  html[data-fx="blueprint"] .how-item code{border-left:3px solid var(--accent);border-radius:0}
+
+  @media (prefers-reduced-motion:reduce){ .pv-beam,.pv-pan,.pv-poly,.pv-dot,.pv-maze i.p{animation:none!important} .pv-poly{stroke-dashoffset:0} .pv-maze i.p{background:var(--cell-path)} }
+</style>
+</head>
+<body data-page="index">
+<!-- @inline fx/topbar.html -->
+
+<main id="main" tabindex="-1">
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <p class="eyebrow fade-up">Arrays · Strings · Sets · Maps</p>
+    <h1 class="hero-title" id="hero-title" data-reveal>
+      <span lang="bg">Масиви, които <mark class="hl">виждаш</mark>.</span>
+      <span lang="en">Arrays you can <mark class="hl">see</mark>.</span>
+    </h1>
+    <p class="hero-sub fade-up" style="--d:520ms">
+      <span lang="bg">Три малки приложения, в които сумите, точките и пътищата са просто масиви, които можеш да пипнеш.</span>
+      <span lang="en">Three small apps where sums, points and paths are just arrays you can touch.</span>
+    </p>
+    <div class="hero-cta fade-up" style="--d:680ms">
+      <a class="btn btn-primary" href="#apps">
+        <span lang="bg">Към приложенията</span><span lang="en">See the apps</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <span class="hero-hint">
+        <span lang="bg">Смени стила горе: Чертеж, Течност, Икони</span>
+        <span lang="en">Switch the style up top: Blueprint, Liquid, Icons</span>
+      </span>
+    </div>
+    <div class="pen-note hero-note" aria-hidden="true">
+      <span lang="bg">3 приложения, 1 идея: масиви!</span><span lang="en">3 apps, 1 idea: arrays!</span>
+      <svg viewBox="0 0 90 60"><path d="M70 6c-14 22-34 34-60 40M10 46l12-12M10 46l15 5"/></svg>
+    </div>
+  </section>
+
+  <section class="wrap" id="apps" aria-labelledby="apps-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span lang="bg">Приложения</span><span lang="en">Apps</span></p>
+        <h2 id="apps-title" style="margin-top:12px"><span lang="bg">Отвори, пипни, промени.</span><span lang="en">Open, poke, change.</span></h2>
+      </div>
+    </div>
+
+    <div class="apps-grid">
+      <a class="fx-card app-card" href="balancer.html">
+        <div class="app-preview" aria-hidden="true">
+          <svg viewBox="0 0 240 150">
+            <rect class="pv-fill-ink" x="92" y="132" width="56" height="8" rx="4" opacity=".75"/>
+            <rect class="pv-fill-ink" x="117" y="54" width="6" height="80" rx="3" opacity=".55"/>
+            <g class="pv-beam">
+              <rect class="pv-fill-ink" x="30" y="46" width="180" height="7" rx="3.5"/>
+              <g class="pv-pan l">
+                <path class="pv-stroke" d="M36 50 18 92M36 50l18 42" stroke-width="1.5"/>
+                <path class="pv-fill-l" d="M12 92h48c-4 14-14 20-24 20s-20-6-24-20z"/>
+                <rect class="pv-fill-l" x="22" y="78" width="12" height="12" rx="2" opacity=".55"/>
+                <rect class="pv-fill-l" x="36" y="82" width="9" height="9" rx="2" opacity=".55"/>
+              </g>
+              <g class="pv-pan r">
+                <path class="pv-stroke" d="M204 50l-18 42M204 50l18 42" stroke-width="1.5"/>
+                <path class="pv-fill-r" d="M180 92h48c-4 14-14 20-24 20s-20-6-24-20z"/>
+                <rect class="pv-fill-r" x="192" y="80" width="10" height="10" rx="2" opacity=".55"/>
+                <rect class="pv-fill-r" x="204" y="83" width="8" height="8" rx="2" opacity=".55"/>
+                <rect class="pv-fill-r" x="198" y="72" width="7" height="7" rx="2" opacity=".55"/>
+              </g>
+            </g>
+            <circle class="pv-fill-acc" cx="120" cy="50" r="11"/>
+            <circle fill="#fff" cx="120" cy="50" r="3.5"/>
+          </svg>
+        </div>
+        <div class="app-meta">
+          <span class="card-kicker">01 · reduce()</span>
+          <h3><span lang="bg">Баланс</span><span lang="en">Balancer</span></h3>
+          <p><span lang="bg">Везна, която се накланя към по-тежката страна на масива.</span><span lang="en">A scale that tips toward the heavier side of the array.</span></p>
+        </div>
+        <div class="app-foot">
+          <span class="app-open"><span lang="bg">Отвори</span><span lang="en">Open</span></span>
+          <span class="app-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </a>
+
+      <a class="fx-card app-card" href="polygon-editor.html">
+        <div class="app-preview" aria-hidden="true">
+          <svg viewBox="0 0 240 150">
+            <path class="pv-road" d="M-10 60C60 40 120 90 250 70M80 -10c10 60-20 110 10 170M170 -10c-20 70 30 100 0 170"/>
+            <polygon class="pv-poly" points="44,42 150,24 206,78 154,126 62,112"/>
+            <g class="pv-vert-g">
+              <circle class="pv-vert" cx="44" cy="42" r="5"/><circle class="pv-vert" cx="150" cy="24" r="5"/><circle class="pv-vert" cx="206" cy="78" r="5"/>
+              <circle class="pv-vert" cx="154" cy="126" r="5"/><circle class="pv-vert" cx="62" cy="112" r="5"/>
+            </g>
+            <circle class="pv-dot pv-ok" cx="112" cy="74" r="7" style="--d:0ms" stroke="#fff" stroke-width="2"/>
+            <circle class="pv-dot pv-ok" cx="164" cy="88" r="7" style="--d:200ms" stroke="#fff" stroke-width="2"/>
+            <circle class="pv-dot pv-bad" cx="218" cy="28" r="7" style="--d:400ms" stroke="#fff" stroke-width="2"/>
+            <circle class="pv-dot pv-bad" cx="28" cy="128" r="7" style="--d:600ms" stroke="#fff" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="app-meta">
+          <span class="card-kicker">02 · ray casting</span>
+          <h3><span lang="bg">Полигон</span><span lang="en">Polygon editor</span></h3>
+          <p><span lang="bg">Начертай многоъгълник върху картата и провери кои точки са вътре.</span><span lang="en">Draw a polygon on the map and test which points fall inside.</span></p>
+        </div>
+        <div class="app-foot">
+          <span class="app-open"><span lang="bg">Отвори</span><span lang="en">Open</span></span>
+          <span class="app-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </a>
+
+      <a class="fx-card app-card" href="maze.html">
+        <div class="app-preview" aria-hidden="true">
+          <div class="pv-maze" id="pvMaze"></div>
+        </div>
+        <div class="app-meta">
+          <span class="card-kicker">03 · BFS</span>
+          <h3><span lang="bg">Лабиринт</span><span lang="en">Maze</span></h3>
+          <p><span lang="bg">Рисувай стени и гледай как търсенето в ширина намира най-късия път.</span><span lang="en">Paint walls and watch breadth-first search find the shortest path.</span></p>
+        </div>
+        <div class="app-foot">
+          <span class="app-open"><span lang="bg">Отвори</span><span lang="en">Open</span></span>
+          <span class="app-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap how" aria-labelledby="how-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span lang="bg">Как работи</span><span lang="en">How it works</span></p>
+        <h2 id="how-title" style="margin-top:12px"><span lang="bg">Отдолу е просто масив.</span><span lang="en">Underneath, it is just an array.</span></h2>
+      </div>
+    </div>
+    <div class="how-grid">
+      <article class="fx-card how-item">
+        <span class="how-num">01</span>
+        <h3><span lang="bg">Сума с reduce()</span><span lang="en">Sum with reduce()</span></h3>
+        <p><span lang="bg">Везната събира лявата и дясната страна. Елементът е балансиращ, когато двете суми са равни.</span><span lang="en">The scale adds up the left and right side. The element balances when both sums are equal.</span></p>
+        <code>left.reduce((a, n) =&gt; a + n, 0)</code>
+      </article>
+      <article class="fx-card how-item">
+        <span class="how-num">02</span>
+        <h3><span lang="bg">Редът има значение</span><span lang="en">Order matters</span></h3>
+        <p><span lang="bg">Полигонът е масив от {lat, lng}. Точка i се свързва с i+1, а последната с първата.</span><span lang="en">The polygon is an array of {lat, lng}. Point i connects to i+1, and the last one to the first.</span></p>
+        <code>[{ lat: 42.69, lng: 23.32 }, …]</code>
+      </article>
+      <article class="fx-card how-item">
+        <span class="how-num">03</span>
+        <h3><span lang="bg">Матрица + опашка</span><span lang="en">Matrix + queue</span></h3>
+        <p><span lang="bg">Лабиринтът е grid[r][c]. BFS обхожда клетките на вълни, затова първото достигане е най-краткият път.</span><span lang="en">The maze is grid[r][c]. BFS visits cells in waves, so the first time it reaches the end is the shortest path.</span></p>
+        <code>queue.push({ r: nr, c: nc })</code>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>Радослав Чакъров · Aerial videography enthusiast</span>
+    <a href="https://github.com/waitingboy-collab" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+      github.com/waitingboy-collab
+    </a>
+  </div>
+</footer>
+
+<!-- @inline fx/scripts.html -->
+<script>
+  // Maze preview: a tiny real BFS, then the path lights up cell by cell (CSS delays).
+  (function () {
+    const P = [
+      'S..#.....',
+      '##.#.###.',
+      '....#....',
+      '.##.#.##.',
+      '...#.....',
+      '##...##.E'
+    ];
+    const rows = P.length, cols = P[0].length;
+    const at = (r, c) => P[r][c];
+    let start, end;
+    P.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'S') start = [r, c]; if (ch === 'E') end = [r, c]; }));
+    const prev = {}, seen = new Set([start.join()]), q = [start];
+    for (let h = 0; h < q.length; h++) {
+      const [r, c] = q[h];
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nr = r + dr, nc = c + dc, k = nr + ',' + nc;
+        if (nr < 0 || nc < 0 || nr >= rows || nc >= cols || at(nr, nc) === '#' || seen.has(k)) continue;
+        seen.add(k); prev[k] = [r, c]; q.push([nr, nc]);
+      }
+    }
+    const order = {};
+    let cur = end, path = [];
+    while (cur) { path.push(cur.join()); cur = prev[cur.join()]; }
+    path.reverse().forEach((k, i) => { order[k] = i; });
+    const box = document.getElementById('pvMaze');
+    P.forEach((row, r) => [...row].forEach((ch, c) => {
+      const i = document.createElement('i'), k = r + ',' + c;
+      if (ch === '#') i.className = 'w';
+      else if (ch === 'S') i.className = 's';
+      else if (ch === 'E') i.className = 'e';
+      else if (k in order) { i.className = 'p'; i.style.setProperty('--k', order[k]); }
+      box.appendChild(i);
+    }));
+  })();
+</script>
+</body>
+</html>
