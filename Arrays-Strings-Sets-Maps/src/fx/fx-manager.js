@@ -136,7 +136,7 @@
   function sheetOpen() { return panel && panel.classList.contains('open'); }
   function focusables() { return $$('a[href],button:not([disabled]),input,[tabindex="0"]', panel).filter(function (el) { return el.offsetParent !== null; }); }
   function openSheet() {
-    panel.classList.add('open'); menuBtn.setAttribute('aria-expanded', 'true');
+    panel.classList.add('open'); menuBtn.setAttribute('aria-expanded', 'true'); html.classList.add('sheet-open');
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true');
     scrim.hidden = false; requestAnimationFrame(function () { scrim.classList.add('show'); });
     var f = focusables()[0]; if (f) setTimeout(function () { f.focus(); }, 60);
@@ -144,6 +144,7 @@
   function closeSheet(returnFocus) {
     if (!sheetOpen()) return;
     panel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
+    if (!document.querySelector('.side.expanded')) html.classList.remove('sheet-open');
     panel.removeAttribute('role'); panel.removeAttribute('aria-modal');
     scrim.classList.remove('show'); setTimeout(function () { if (!sheetOpen()) scrim.hidden = true; }, 300);
     if (returnFocus) menuBtn.focus();

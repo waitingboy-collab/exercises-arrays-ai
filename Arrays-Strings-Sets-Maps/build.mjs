@@ -61,13 +61,17 @@ function check(html, page) {
 const pages = readdirSync(SRC).filter((f) => f.endsWith('.html'));
 if (!pages.length) fail('no pages in src/');
 
-rmSync(DIST, { recursive: true, force: true });
-mkdirSync(DIST);
-
-for (const page of pages) {
+// Build and check every page in memory first, so a failure never leaves a half-written dist/.
+const built = pages.map((page) => {
   const srcFile = join(SRC, page);
   const out = inline(readFileSync(srcFile, 'utf8'), srcFile);
   check(out, page);
+  return [page, out];
+});
+
+rmSync(DIST, { recursive: true, force: true });
+mkdirSync(DIST);
+for (const [page, out] of built) {
   writeFileSync(join(DIST, page), out);
   console.log(`  ✓ dist/${page}  ${(Buffer.byteLength(out) / 1024).toFixed(1)} KB`);
 }

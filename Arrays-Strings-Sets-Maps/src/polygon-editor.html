@@ -101,6 +101,7 @@
     .tabs{order:2}
     .panel{order:4}
     body{padding-bottom:var(--peek)}
+    :root{--tilt-ask-bottom:calc(var(--peek) + 12px)}   /* phone-tilt pill floats above the peeking sheet */
     .site-foot{display:none}
   }
 </style>
@@ -453,6 +454,7 @@
         const open = !side.classList.contains('expanded');
         side.classList.toggle('expanded', open);
         sheetToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.documentElement.classList.toggle('sheet-open', open);
     });
 
     // ---------------- Toolbar buttons ----------------
