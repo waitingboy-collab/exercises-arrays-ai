@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="bg" data-fx-default="icons" data-title-bg="Лабиринт · Rado Arrays Lab" data-title-en="Maze · Rado Arrays Lab">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maze · Rado Arrays Lab</title>
+<!-- @inline fx/head.html -->
+<style>
+  :root{--cell:24px}
+  .maze-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vw,24px)}
+  @media (max-width:560px){ .maze-stats{grid-template-columns:1fr 1fr} .maze-stats .stat:last-child{grid-column:1 / -1} }
+  .stat-num.ok{color:var(--ok)}.stat-num.bad{color:var(--bad)}
+
+  /* ---------- controls ---------- */
+  .controls{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center;margin-top:clamp(16px,2.4vw,24px)}
+  .group{display:flex;gap:var(--s1) var(--s2);align-items:center;flex-wrap:wrap}
+  .group-label{font:500 .72rem/1.2 var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+  .slider{display:flex;align-items:center;gap:10px;min-height:var(--tap);font-weight:600}
+  .slider input{width:clamp(110px,14vw,150px);accent-color:var(--accent);height:var(--tap);cursor:pointer}
+  .slider output{font:600 1rem var(--font-mono);font-variant-numeric:tabular-nums;min-width:2ch}
+  .mode{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:calc(var(--radius-ctl) + 3px);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+  .mode .btn{border:0;background:transparent;box-shadow:none;padding:0 14px;min-height:calc(var(--tap) - 6px)}
+  .mode .btn[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 12px -6px rgba(0,0,0,.2)}
+  .mode .btn:hover{transform:none}
+  .swatch{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+  .actions{display:flex;gap:var(--s1);flex-wrap:wrap}
+
+  .result{display:flex;align-items:center;gap:10px;margin:clamp(16px,2.4vw,24px) 0 var(--s2);padding:12px 16px;border-radius:var(--radius);
+    background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--muted);font-weight:600;min-height:var(--tap)}
+  .result.ok{background:var(--ok-soft);color:var(--ok)}
+  .result.fail{background:var(--bad-soft);color:var(--bad)}
+  .result .num{font-weight:600}
+
+  /* ---------- board ---------- */
+  .board-wrap{overflow:auto}
+  .grid{display:grid;gap:var(--grid-gap);background:var(--grid-bg);width:max-content;margin:0 auto;user-select:none;-webkit-user-select:none;
+    touch-action:none;border-radius:var(--radius);padding:var(--grid-gap)}
+  html[data-fx="blueprint"] .grid{outline:1px solid var(--accent);outline-offset:3px}
+  .grid:focus-visible{outline:3px solid var(--focus);outline-offset:6px}
+  .cell{width:var(--cell);height:var(--cell);background:var(--cell-free);display:grid;place-items:center;border-radius:var(--cell-radius);
+    font:700 calc(var(--cell) * .58)/1 var(--font-ui);cursor:pointer;transition:background-color .12s,border-radius var(--theme-dur);position:relative}
+  .cell.wall{background-color:var(--cell-wall)}
+  .cell.visited{background:var(--cell-visited);animation:cellIn .4s var(--ease-out) backwards;animation-delay:var(--k,0ms)}
+  .cell.path{background:var(--cell-path);color:var(--cell-path-ink);animation:pathIn .45s var(--ease-spring) backwards;animation-delay:var(--k,0ms)}
+  .cell.start{background:var(--ok);color:#fff}
+  .cell.end{background:var(--bad);color:#fff}
+  .cell.start.has-arrow{animation:pathIn .45s var(--ease-spring) backwards;animation-delay:var(--k,0ms)}
+  @keyframes cellIn{from{background:var(--cell-free);transform:scale(.55)}}
+  @keyframes pathIn{from{background:var(--cell-free);color:transparent;transform:scale(.4)}}
+  .grid:focus-visible .cell.cursor{outline:3px solid var(--focus);outline-offset:-2px;z-index:1}
+
+  /* variant skins */
+  html[data-fx="blueprint"] .cell.wall{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 1.5px,transparent 1.5px 5px)}
+  html[data-fx="blueprint"] .cell.path{font-family:var(--font-note);font-size:calc(var(--cell) * .9);color:var(--pen)}
+  html[data-fx="liquid"] .cell{box-shadow:inset 0 0 0 1px rgba(147,72,31,.12)}
+  html[data-fx="liquid"] .cell.wall{box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.12)}
+  html[data-fx="liquid"] .cell.path{box-shadow:inset 0 0 0 1px rgba(147,72,31,.25)}
+  html[data-fx="icons"] .cell{box-shadow:0 1px 2px rgba(28,25,23,.08),inset 0 0 0 1px #E7E5E4}
+  html[data-fx="icons"] .cell.wall{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 4px -1px rgba(28,25,23,.3)}
+  html[data-fx="icons"] .cell.path{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px -2px rgba(244,85,18,.45)}
+  html[data-fx="icons"] .cell.start,html[data-fx="icons"] .cell.end{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 6px -2px rgba(28,25,23,.4)}
+
+  .legend{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);margin-top:var(--s2);font-size:.88rem;color:var(--muted);justify-content:center}
+  .legend span{display:inline-flex;align-items:center;gap:8px}
+  .kbd-hint{margin-top:var(--s1);text-align:center;font-size:.82rem;color:var(--muted)}
+  .kbd-hint kbd{font:500 .78rem var(--font-mono);padding:1px 6px;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface)}
+  .board-note{position:absolute;right:20px;top:-26px;font-size:1.45rem;transform:rotate(-3deg)}
+  .board-card{position:relative}
+</style>
+</head>
+<body data-page="maze">
+<!-- @inline fx/topbar.html -->
+
+<main id="main" class="wrap" tabindex="-1">
+  <header class="page-head">
+    <p class="eyebrow">08 · Breadth-first search</p>
+    <h1 class="page-title"><span lang="bg">Лабиринт: най-кратък път</span><span lang="en">Maze: shortest path</span></h1>
+    <p class="lede">
+      <span lang="bg">Рисувай стени, сложи начало и край и остави търсенето в ширина да намери най-късия маршрут.</span>
+      <span lang="en">Draw walls, place a start and an end, then let breadth-first search find the shortest route.</span>
+    </p>
+  </header>
+
+  <section class="maze-stats" data-i18n="aria-label:Статистика|Statistics">
+    <div class="fx-card stat"><span class="stat-label"><span lang="bg">Дължина на пътя</span><span lang="en">Path length</span></span><span class="stat-num" id="statSteps">—</span><span class="stat-sub" id="statStepsSub"></span></div>
+    <div class="fx-card stat"><span class="stat-label"><span lang="bg">Обходени клетки</span><span lang="en">Cells explored</span></span><span class="stat-num" id="statExplored">—</span><span class="stat-sub"><span lang="bg">опашката на BFS</span><span lang="en">BFS queue size</span></span></div>
+    <div class="fx-card stat"><span class="stat-label"><span lang="bg">Решетка</span><span lang="en">Grid</span></span><span class="stat-num" id="statGrid">20 × 14</span><span class="stat-sub">grid[r][c]</span></div>
+  </section>
+
+  <section class="fx-card fx-flat controls" data-i18n="aria-label:Управление|Controls">
+    <div class="group">
+      <span class="group-label"><span lang="bg">Размер</span><span lang="en">Size</span></span>
+      <label class="slider"><span lang="bg">Ш</span><span lang="en">W</span> <input type="range" id="widthRange" min="5" max="40" value="20" data-i18n="aria-label:Ширина|Width"><output id="widthOut" for="widthRange">20</output></label>
+      <label class="slider"><span lang="bg">В</span><span lang="en">H</span> <input type="range" id="heightRange" min="5" max="40" value="14" data-i18n="aria-label:Височина|Height"><output id="heightOut" for="heightRange">14</output></label>
+    </div>
+
+    <div class="group">
+      <span class="group-label" id="modeLabel"><span lang="bg">Режим</span><span lang="en">Mode</span></span>
+      <div class="mode" id="modeButtons" role="group" aria-labelledby="modeLabel">
+        <button class="btn" type="button" data-mode="wall" aria-pressed="true"><span class="swatch" style="background:var(--cell-wall)"></span><span lang="bg">Стена</span><span lang="en">Wall</span></button>
+        <button class="btn" type="button" data-mode="start" aria-pressed="false"><span class="swatch" style="background:var(--ok)"></span><span lang="bg">Начало</span><span lang="en">Start</span></button>
+        <button class="btn" type="button" data-mode="end" aria-pressed="false"><span class="swatch" style="background:var(--bad)"></span><span lang="bg">Край</span><span lang="en">End</span></button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="findBtn" type="button"><span lang="bg">Намери път</span><span lang="en">Find Path</span></button>
+      <button class="btn" id="clearPathBtn" type="button"><span lang="bg">Изчисти пътя</span><span lang="en">Clear Path</span></button>
+      <button class="btn" id="clearWallsBtn" type="button"><span lang="bg">Изчисти стените</span><span lang="en">Clear Walls</span></button>
+      <button class="btn" id="randomBtn" type="button"><span lang="bg">Случаен лабиринт</span><span lang="en">Random Maze</span></button>
+    </div>
+  </section>
+
+  <p class="result" id="result" role="status" aria-live="polite"></p>
+
+  <section class="fx-card fx-flat board-card" aria-labelledby="boardTitle">
+    <p class="pen-note board-note" aria-hidden="true">BFS = <span lang="bg">вълни</span><span lang="en">waves</span> →</p>
+    <h2 class="sr-only" id="boardTitle"><span lang="bg">Решетка на лабиринта</span><span lang="en">Maze grid</span></h2>
+    <div class="board-wrap" id="boardWrap">
+      <div class="grid" id="grid" tabindex="0" role="application" aria-describedby="kbdHint" data-i18n="aria-label:Лабиринт|Maze"></div>
+    </div>
+    <div class="legend">
+      <span><span class="swatch" style="background:var(--ok)"></span><span lang="bg">Начало</span><span lang="en">Start</span></span>
+      <span><span class="swatch" style="background:var(--bad)"></span><span lang="bg">Край</span><span lang="en">End</span></span>
+      <span><span class="swatch" style="background:var(--cell-wall)"></span><span lang="bg">Стена</span><span lang="en">Wall</span></span>
+      <span><span class="swatch" style="background:var(--cell-path)"></span><span lang="bg">Най-кратък път</span><span lang="en">Shortest path</span></span>
+      <span><span class="swatch" style="background:var(--cell-visited);box-shadow:inset 0 0 0 1px var(--line-strong)"></span><span lang="bg">Обходено от BFS</span><span lang="en">Explored by BFS</span></span>
+    </div>
+    <p class="kbd-hint" id="kbdHint">
+      <span lang="bg">Клавиатура: <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> местят курсора, <kbd>Space</kbd> прилага режима.</span>
+      <span lang="en">Keyboard: <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> move the cursor, <kbd>Space</kbd> applies the mode.</span>
+    </p>
+    <p class="sr-only" id="cellLive" aria-live="polite"></p>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>Радослав Чакъров · Aerial videography enthusiast</span>
+    <a href="https://github.com/waitingboy-collab" rel="noopener">github.com/waitingboy-collab</a>
+  </div>
+</footer>
+
+<!-- @inline fx/scripts.html -->
+<script>
+    const t = (bg, en) => RadoFX.t(bg, en);
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ---------------- State ----------------
+    // The maze is a 2D array (matrix): grid[row][col] is true for a wall, false for a free cell.
+    let rows = 14;
+    let cols = 20;
+    let grid = [];
+    let start = { r: 0, c: 0 };
+    let end = { r: rows - 1, c: cols - 1 };
+    let mode = 'wall';
+    let cursor = { r: 0, c: 0 };       // keyboard cursor
+    let result = { type: 'idle' };     // what the result line says (re-rendered on language change)
+
+    // Path overlay (also 2D arrays), cleared whenever the maze changes.
+    let arrows = [];   // arrows[r][c] = '←' | '↑' | '→' | '↓' | ''
+    let visited = [];  // visited[r][c] = true if BFS reached the cell
+    let delay = [];    // delay[r][c] = animation delay in ms (step-by-step reveal) or null
+
+    // Matrix of DOM elements, same shape as grid, so we can update cells quickly.
+    let cellEls = [];
+
+    const gridEl = document.getElementById('grid');
+    const resultEl = document.getElementById('result');
+
+    // Creates a rows x cols matrix filled with `value`.
+    // Array.from with a function creates a NEW inner array per row
+    // (new Array(rows).fill([]) would share ONE inner array between all rows - a classic bug).
+    const makeMatrix = (value) => Array.from({ length: rows }, () => Array(cols).fill(value));
+
+    // ---------------- Building / rendering ----------------
+    function buildGrid(keepWalls) {
+        const old = grid;
+        grid = makeMatrix(false);
+
+        // When resizing, copy over the walls that still fit.
+        if (keepWalls) {
+            for (let r = 0; r < Math.min(rows, old.length); r++) {
+                for (let c = 0; c < Math.min(cols, old[r].length); c++) {
+                    grid[r][c] = old[r][c];
+                }
+            }
+        }
+
+        // Keep start/end inside the new bounds.
+        start = clampCell(start);
+        end = clampCell(end);
+        cursor = clampCell(cursor);
+        if (start.r === end.r && start.c === end.c) {
+            start = { r: 0, c: 0 };
+            end = { r: rows - 1, c: cols - 1 };
+        }
+        grid[start.r][start.c] = false;
+        grid[end.r][end.c] = false;
+
+        // Create the DOM cells once per rebuild.
+        gridEl.innerHTML = '';
+        gridEl.style.gridTemplateColumns = `repeat(${cols}, var(--cell))`;
+        cellEls = makeMatrix(null);
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const el = document.createElement('div');
+                el.className = 'cell';
+                el.dataset.r = r;
+                el.dataset.c = c;
+                gridEl.appendChild(el);
+                cellEls[r][c] = el;
+            }
+        }
+        document.getElementById('statGrid').textContent = `${cols} × ${rows}`;
+        fitCellSize();
+        clearPath();
+    }
+
+    const clampCell = ({ r, c }) => ({ r: Math.max(0, Math.min(r, rows - 1)), c: Math.max(0, Math.min(c, cols - 1)) });
+
+    // Choose a cell size so the whole grid fits in the available width (gap depends on the variant).
+    function fitCellSize() {
+        const wrap = document.getElementById('boardWrap');
+        const gap = parseFloat(getComputedStyle(gridEl).columnGap) || 0;
+        const available = wrap.clientWidth - gap * 2 - 4;
+        const size = Math.max(12, Math.min(34, Math.floor((available - gap * (cols - 1)) / cols)));
+        document.documentElement.style.setProperty('--cell', size + 'px');
+    }
+
+    // Repaints every cell from the state matrices.
+    function render() {
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const el = cellEls[r][c];
+                const isStart = r === start.r && c === start.c;
+                const isEnd = r === end.r && c === end.c;
+
+                el.className = 'cell';
+                el.textContent = '';
+                if (isStart) {
+                    el.classList.add('start');
+                    el.textContent = arrows[r][c] || 'S';
+                    if (arrows[r][c]) el.classList.add('has-arrow');
+                } else if (isEnd) {
+                    el.classList.add('end');
+                    el.textContent = 'E';
+                } else if (grid[r][c]) {
+                    el.classList.add('wall');
+                } else if (arrows[r][c]) {
+                    el.classList.add('path');
+                    el.textContent = arrows[r][c];
+                } else if (visited[r][c]) {
+                    el.classList.add('visited');
+                }
+                if (delay[r][c] != null) el.style.setProperty('--k', delay[r][c] + 'ms');
+                else el.style.removeProperty('--k');
+                if (r === cursor.r && c === cursor.c) el.classList.add('cursor');
+            }
+        }
+    }
+
+    function clearPath() {
+        arrows = makeMatrix('');
+        visited = makeMatrix(false);
+        delay = makeMatrix(null);
+        setResult({ type: 'idle' });
+        render();
+    }
+
+    function setResult(next) {
+        result = next;
+        const steps = document.getElementById('statSteps'), stepsSub = document.getElementById('statStepsSub'), explored = document.getElementById('statExplored');
+        steps.classList.remove('ok', 'bad');
+        if (result.type === 'ok') {
+            resultEl.className = 'result ok';
+            resultEl.innerHTML = t(
+                `Най-кратък път: <span class="num">${result.steps}</span> ${result.steps === 1 ? 'стъпка' : 'стъпки'} (${result.cells} клетки, обходени ${result.explored}).`,
+                `Shortest path: <span class="num">${result.steps}</span> step${result.steps === 1 ? '' : 's'} (${result.cells} cells, ${result.explored} cells explored).`);
+            steps.textContent = result.steps; steps.classList.add('ok');
+            stepsSub.textContent = t(`${result.cells} клетки по пътя`, `${result.cells} cells on the path`);
+            explored.textContent = result.explored;
+        } else if (result.type === 'fail') {
+            resultEl.className = 'result fail';
+            resultEl.textContent = t('Няма път.', 'No path found.');
+            steps.textContent = '∞'; steps.classList.add('bad');
+            stepsSub.textContent = t('краят е недостижим', 'the end is unreachable');
+            explored.textContent = result.explored;
+        } else {
+            resultEl.className = 'result';
+            resultEl.textContent = t('Сложи начало и край, после натисни „Намери път“.', 'Place a start and an end, then press Find Path.');
+            steps.textContent = '—'; stepsSub.textContent = ''; explored.textContent = '—';
+        }
+    }
+
+    // ---------------- BFS ----------------
+    // The 4 directions: [rowDelta, colDelta, arrow shown when moving that way].
+    const DIRECTIONS = [
+        [-1, 0, '↑'],
+        [1, 0, '↓'],
+        [0, -1, '←'],
+        [0, 1, '→']
+    ];
+
+    function findPath() {
+        clearPath();
+        void gridEl.offsetWidth; // commit the cleared state so the reveal animation restarts
+
+        // prev[r][c] stores the cell we came from - used to rebuild the path at the end.
+        const prev = makeMatrix(null);
+        visited = makeMatrix(false);
+
+        // The queue is an array + a "head" index. Using shift() would also work,
+        // but shift() is O(n) because it re-indexes the whole array every time.
+        const queue = [start];
+        let head = 0;
+        visited[start.r][start.c] = true;
+        let found = false;
+
+        // BFS explores cells in rings of increasing distance from the start,
+        // so the FIRST time we reach the end we have found a shortest path.
+        while (head < queue.length) {
+            const cur = queue[head++];
+            if (cur.r === end.r && cur.c === end.c) {
+                found = true;
+                break;
+            }
+            for (const [dr, dc] of DIRECTIONS) {
+                const nr = cur.r + dr;
+                const nc = cur.c + dc;
+                const inBounds = nr >= 0 && nr < rows && nc >= 0 && nc < cols;
+                if (inBounds && !grid[nr][nc] && !visited[nr][nc]) {
+                    visited[nr][nc] = true;   // mark when enqueued, so a cell is never queued twice
+                    prev[nr][nc] = cur;
+                    queue.push({ r: nr, c: nc });
+                }
+            }
+        }
+
+        // Step-by-step reveal: explored cells appear in BFS order (the waves),
+        // then the path is drawn arrow by arrow from start to end.
+        const visitStep = reduceMotion ? 0 : Math.min(8, 700 / queue.length);
+        queue.forEach((cell, i) => { delay[cell.r][cell.c] = Math.round(i * visitStep); });
+
+        if (!found) {
+            setResult({ type: 'fail', explored: queue.length });
+            render();
+            return;
+        }
+
+        // Walk back from the end to the start using prev[], then reverse to get start -> end.
+        const path = [];
+        for (let cell = end; cell; cell = prev[cell.r][cell.c]) {
+            path.push(cell);
+        }
+        path.reverse();
+
+        // Every cell except the end gets an arrow pointing to the NEXT cell in the path.
+        const pathStart = reduceMotion ? 0 : Math.min(700, queue.length * visitStep) + 120;
+        const pathStep = reduceMotion ? 0 : Math.min(60, 1400 / path.length);
+        for (let i = 0; i < path.length - 1; i++) {
+            const a = path[i], b = path[i + 1];
+            // find() returns the direction whose deltas match the step a -> b.
+            const dir = DIRECTIONS.find(([dr, dc]) => a.r + dr === b.r && a.c + dc === b.c);
+            arrows[a.r][a.c] = dir[2];
+            delay[a.r][a.c] = Math.round(pathStart + i * pathStep);
+        }
+
+        const steps = path.length - 1;
+        setResult({ type: 'ok', steps, cells: path.length, explored: queue.length });
+        render();
+    }
+
+    // ---------------- Random maze ----------------
+    // Recursive backtracker (iterative, with a stack): start with all walls,
+    // carve passages 2 cells at a time, then knock out a few extra walls
+    // so the maze has loops and several possible routes.
+    function randomMaze() {
+        grid = makeMatrix(true);
+        const stack = [{ r: 0, c: 0 }];
+        grid[0][0] = false;
+
+        while (stack.length > 0) {
+            const cur = stack[stack.length - 1];
+            // filter() keeps only the neighbours 2 cells away that are still solid walls.
+            const options = [[-2, 0], [2, 0], [0, -2], [0, 2]]
+                .map(([dr, dc]) => ({ r: cur.r + dr, c: cur.c + dc, wr: cur.r + dr / 2, wc: cur.c + dc / 2 }))
+                .filter(n => n.r >= 0 && n.r < rows && n.c >= 0 && n.c < cols && grid[n.r][n.c]);
+
+            if (options.length === 0) {
+                stack.pop(); // dead end -> backtrack
+                continue;
+            }
+            const next = options[Math.floor(Math.random() * options.length)];
+            grid[next.wr][next.wc] = false; // remove the wall between
+            grid[next.r][next.c] = false;
+            stack.push({ r: next.r, c: next.c });
+        }
+
+        // Add some loops.
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (grid[r][c] && Math.random() < 0.08) grid[r][c] = false;
+            }
+        }
+
+        // Carved cells are on even coordinates, so put the end on the last even row/col.
+        start = { r: 0, c: 0 };
+        end = { r: (rows - 1) - ((rows - 1) % 2), c: (cols - 1) - ((cols - 1) % 2) };
+        grid[end.r][end.c] = false;
+        clearPath();
+    }
+
+    // ---------------- Mouse / touch / keyboard interaction ----------------
+    let painting = false;
+    let paintValue = true; // what drag-painting writes: true = wall, false = free
+
+    function cellFromEvent(e) {
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        if (!el || !el.classList.contains('cell')) return null;
+        return { r: +el.dataset.r, c: +el.dataset.c };
+    }
+    const isStartCell = ({ r, c }) => r === start.r && c === start.c;
+    const isEndCell = ({ r, c }) => r === end.r && c === end.c;
+
+    // Applies the current mode to one cell. Returns true when a wall drag starts.
+    function applyCell(cell) {
+        if (mode === 'wall') {
+            if (isStartCell(cell) || isEndCell(cell)) return false;
+            // The first cell decides whether this drag adds or removes walls.
+            paintValue = !grid[cell.r][cell.c];
+            grid[cell.r][cell.c] = paintValue;
+            clearPath(); // any change makes the old path invalid
+            return true;
+        } else if (mode === 'start') {
+            if (isEndCell(cell)) return false;
+            start = cell;                 // only one start: simply replace it
+            grid[cell.r][cell.c] = false;
+        } else if (mode === 'end') {
+            if (isStartCell(cell)) return false;
+            end = cell;
+            grid[cell.r][cell.c] = false;
+        }
+        clearPath();
+        return false;
+    }
+
+    gridEl.addEventListener('pointerdown', e => {
+        const cell = cellFromEvent(e);
+        if (!cell) return;
+        e.preventDefault();
+        gridEl.focus({ preventScroll: true });
+        cursor = cell;
+        painting = applyCell(cell);
+        if (!painting) render();
+    });
+
+    gridEl.addEventListener('pointermove', e => {
+        if (!painting) return;
+        const cell = cellFromEvent(e);
+        if (!cell || isStartCell(cell) || isEndCell(cell)) return;
+        if (grid[cell.r][cell.c] !== paintValue) {
+            grid[cell.r][cell.c] = paintValue;
+            // Repaint just this cell (cheaper than a full render while dragging).
+            cellEls[cell.r][cell.c].className = 'cell' + (paintValue ? ' wall' : '');
+        }
+    });
+
+    window.addEventListener('pointerup', () => { painting = false; });
+
+    // Keyboard: arrows move a cursor, Space/Enter applies the current mode.
+    const cellLive = document.getElementById('cellLive');
+    function describe({ r, c }) {
+        const what = isStartCell({ r, c }) ? t('начало', 'start') : isEndCell({ r, c }) ? t('край', 'end')
+            : grid[r][c] ? t('стена', 'wall') : t('свободна', 'free');
+        return t(`Ред ${r + 1}, колона ${c + 1}: ${what}`, `Row ${r + 1}, column ${c + 1}: ${what}`);
+    }
+    function moveCursor(next) {
+        cellEls[cursor.r][cursor.c].classList.remove('cursor');
+        cursor = clampCell(next);
+        const el = cellEls[cursor.r][cursor.c];
+        el.classList.add('cursor');
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    gridEl.addEventListener('keydown', e => {
+        const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+        if (mv) {
+            e.preventDefault();
+            moveCursor({ r: cursor.r + mv[0], c: cursor.c + mv[1] });
+            cellLive.textContent = describe(cursor);
+            return;
+        }
+        if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            applyCell(cursor);
+            render();
+            cellLive.textContent = describe(cursor);
+        }
+    });
+
+    // ---------------- Controls ----------------
+    const modeBtns = document.querySelectorAll('#modeButtons button');
+    modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            mode = btn.dataset.mode;
+            modeBtns.forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        });
+    });
+
+    const widthRange = document.getElementById('widthRange');
+    const heightRange = document.getElementById('heightRange');
+    function onResize() {
+        cols = +widthRange.value;
+        rows = +heightRange.value;
+        document.getElementById('widthOut').textContent = cols;
+        document.getElementById('heightOut').textContent = rows;
+        buildGrid(true);
+    }
+    widthRange.addEventListener('input', onResize);
+    heightRange.addEventListener('input', onResize);
+
+    document.getElementById('findBtn').addEventListener('click', findPath);
+    document.getElementById('clearPathBtn').addEventListener('click', clearPath);
+    document.getElementById('clearWallsBtn').addEventListener('click', () => {
+        grid = makeMatrix(false);
+        clearPath();
+    });
+    document.getElementById('randomBtn').addEventListener('click', randomMaze);
+    window.addEventListener('resize', fitCellSize);
+    window.addEventListener('radofx', fitCellSize);           // grid gap differs per variant
+    window.addEventListener('radolang', () => setResult(result));
+
+    // Initial maze
+    buildGrid(false);
+    randomMaze();
+</script>
+</body>
+</html>

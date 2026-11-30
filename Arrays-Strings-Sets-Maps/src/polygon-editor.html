@@ -94,7 +94,7 @@
       color:var(--muted);font:600 .85rem var(--font-ui);cursor:pointer;padding-top:6px}
     .sheet-toggle::before{content:"";width:44px;height:5px;border-radius:5px;background:var(--line-strong)}
     .sheet-toggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-    .side-head{display:none}
+    .side-head{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
     .stats{order:3}
     .tabs{order:2}
     .panel{order:4}
@@ -361,7 +361,8 @@
 
     // ---------------- Test points rendering ----------------
     const live = document.getElementById('pipLive');
-    function announce(msg) { live.textContent = msg; }
+    let ready = false; // no announcement for the initial render
+    function announce(msg) { if (ready) live.textContent = msg; }
 
     function renderTestPoints() {
         testLayer.clearLayers();
@@ -502,6 +503,7 @@
     // Initial render
     renderPolygon();
     renderTestPoints();
+    ready = true;
 </script>
 </body>
 </html>

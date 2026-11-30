@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="bg" data-fx-default="blueprint" data-title-bg="Полигон · Rado Arrays Lab" data-title-en="Polygon editor · Rado Arrays Lab">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polygon editor · Rado Arrays Lab</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<meta name="color-scheme" content="light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Golos+Text:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script data-inlined="fx/boot.js">
+/* Runs in <head> before first paint: applies the saved language, variant and pen
+   state so the page never flashes in the wrong theme. Page default variant comes
+   from <html data-fx-default="…">. */
+(function () {
+  'use strict';
+  var html = document.documentElement;
+  function get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+  var VARIANTS = { blueprint: 1, liquid: 1, icons: 1 };
+  var lang = get('rado-lang');
+  html.lang = lang === 'en' ? 'en' : 'bg';
+  var fx = get('rado-fx');
+  html.setAttribute('data-fx', VARIANTS[fx] ? fx : (html.getAttribute('data-fx-default') || 'blueprint'));
+  html.setAttribute('data-pen', get('rado-pen') === 'off' ? 'off' : 'on');
+  html.classList.add('js');
+})();
+
+</script>
+<style data-inlined="fx/fx.css">
+/* =====================================================================
+   Rado · Arrays Lab: shared design system
+   Three light variants live on html[data-fx]. Every component reads the
+   tokens below, so switching variant re-skins the whole UI.
+   ===================================================================== */
+
+/* ---------- 1. Tokens ---------- */
+:root{
+  --font-ui:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-display:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --font-note:"Caveat","Segoe Print","Comic Sans MS",cursive;
+  /* 8px spacing scale */
+  --s1:8px;--s2:16px;--s3:24px;--s4:32px;--s5:40px;--s6:48px;--s8:64px;--s10:80px;--s12:96px;
+  --tap:44px;
+  --topbar-h:72px;
+  --ease-out:cubic-bezier(.2,.7,.2,1);
+  --ease-spring:cubic-bezier(.3,1.35,.5,1);
+  --theme-dur:.4s;
+}
+
+/* Blueprint: drafting paper, machine blue, red pen */
+:root,html[data-fx="blueprint"]{
+  --bg:#F3F5F4;--surface:#FFFFFF;--glass:rgba(255,255,255,.84);--glass-bar:rgba(243,245,244,.74);
+  --ink:#14171C;--muted:#4A5260;--accent:#44587A;--accent-hover:#34465F;--on-accent:#FFFFFF;--accent-soft:#E3E8F0;
+  --line:#D2D9E1;--line-strong:#A9B4C2;--focus:#44587A;
+  --ok:#1C7537;--ok-soft:#DDF0E2;--bad:#C8232C;--bad-soft:#FBE2E3;--pen:#C8232C;--mark:#FFE15C;
+  --side-l:#44587A;--side-r:#C8232C;
+  --radius:3px;--radius-lg:4px;--radius-ctl:3px;
+  --shadow:0 1px 0 rgba(20,23,28,.04),5px 5px 0 rgba(68,88,122,.07);
+  --shadow-hover:0 1px 0 rgba(20,23,28,.04),8px 8px 0 rgba(68,88,122,.10);
+  --tilt-shadow:rgba(30,42,64,.28);--tilt-edge:rgba(30,42,64,.07);
+  --display-weight:700;--display-track:-.035em;
+  /* maze */
+  --cell-free:#FFFFFF;--cell-wall:#14171C;--cell-visited:#E3E8F0;--cell-path:#FFE15C;--cell-path-ink:#14171C;
+  --grid-bg:#C5CED9;--grid-gap:1px;--cell-radius:0px;
+}
+/* Liquid: warm blobs, rust topography */
+html[data-fx="liquid"]{
+  --bg:#F7EFE1;--surface:#FFF8EC;--glass:rgba(255,248,236,.74);--glass-bar:rgba(247,239,225,.66);
+  --ink:#2B1D12;--muted:#654C3C;--accent:#93481F;--accent-hover:#7A3A17;--on-accent:#FFF8EC;--accent-soft:#F3DDB8;
+  --line:rgba(147,72,31,.17);--line-strong:rgba(147,72,31,.38);--focus:#93481F;
+  --ok:#3B6629;--ok-soft:#E3EBD5;--bad:#A8321A;--bad-soft:#F8DCCF;--pen:#A8321A;--mark:#F3DDB8;
+  --side-l:#4C6838;--side-r:#93481F;
+  --radius:16px;--radius-lg:28px;--radius-ctl:999px;
+  --shadow:0 1px 0 rgba(255,255,255,.7) inset,0 22px 50px -30px rgba(147,72,31,.5);
+  --shadow-hover:0 1px 0 rgba(255,255,255,.7) inset,0 30px 60px -30px rgba(147,72,31,.6);
+  --tilt-shadow:rgba(120,60,25,.3);--tilt-edge:rgba(147,72,31,.08);
+  --display-weight:600;--display-track:-.04em;
+  --cell-free:#FFF8EC;--cell-wall:#6E3A1C;--cell-visited:#E3EBD5;--cell-path:#F3DDB8;--cell-path-ink:#6E3A1C;
+  --grid-bg:transparent;--grid-gap:3px;--cell-radius:34%;
+}
+/* Icons: app-icon grid, brand orange */
+html[data-fx="icons"]{
+  --bg:#FFFAF3;--surface:#FFFFFF;--glass:rgba(255,255,255,.82);--glass-bar:rgba(255,250,243,.72);
+  --ink:#1C1917;--muted:#57534E;--accent:#C2410C;--accent-hover:#9A3412;--on-accent:#FFFFFF;--accent-soft:#FFEDD5;
+  --brand:#F45512;--line:#E7E5E4;--line-strong:#D6D3D1;--focus:#C2410C;
+  --ok:#15803D;--ok-soft:#DCFCE7;--bad:#B91C1C;--bad-soft:#FEE2E2;--pen:#B91C1C;--mark:#FCD34D;
+  --side-l:#44403C;--side-r:#C2410C;
+  --radius:12px;--radius-lg:22px;--radius-ctl:14px;
+  --shadow:0 1px 2px rgba(28,25,23,.05),0 14px 34px -20px rgba(244,85,18,.38);
+  --shadow-hover:0 1px 2px rgba(28,25,23,.06),0 22px 44px -20px rgba(244,85,18,.48);
+  --tilt-shadow:rgba(194,65,12,.26);--tilt-edge:rgba(28,25,23,.06);
+  --display-weight:800;--display-track:-.04em;
+  --cell-free:#FFFFFF;--cell-wall:#292524;--cell-visited:#FFEDD5;--cell-path:#FCD34D;--cell-path-ink:#1C1917;
+  --grid-bg:transparent;--grid-gap:4px;--cell-radius:28%;
+}
+
+/* ---------- 2. Base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--topbar-h) + 16px)}
+body{
+  margin:0;min-height:100vh;
+  font-family:var(--font-ui);font-size:clamp(15px,.9rem + .15vw,17px);line-height:1.55;
+  color:var(--ink);background-color:var(--bg);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  overflow-x:clip;
+}
+body,.fx-card,.topbar,.btn,.field,.seg,.seg-ind,.badge,.stat,.tab,.menu-panel{
+  transition:background-color var(--theme-dur) ease,color var(--theme-dur) ease,border-color var(--theme-dur) ease,box-shadow var(--theme-dur) ease,border-radius var(--theme-dur) ease;
+}
+h1,h2,h3{font-family:var(--font-display);font-weight:var(--display-weight);letter-spacing:var(--display-track);line-height:1.08;margin:0}
+p{margin:0}
+a{color:var(--accent)}
+img,svg{max-width:100%}
+.num,.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+::selection{background:var(--accent);color:var(--on-accent)}
+
+/* language pairs */
+html[lang="bg"] [lang="en"],html[lang="en"] [lang="bg"]{display:none!important}
+
+/* focus */
+:focus{outline:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:var(--radius-ctl)}
+.skip-link{position:fixed;left:16px;top:12px;z-index:200;padding:12px 18px;background:var(--ink);color:var(--bg);
+  font-weight:600;border-radius:var(--radius-ctl);transform:translateY(-160%);transition:transform .2s var(--ease-out);text-decoration:none}
+.skip-link:focus-visible{transform:none;outline-color:var(--accent)}
+
+/* ---------- 3. Backgrounds (also the no-WebGL fallback) ---------- */
+html[data-fx="blueprint"] body{
+  background-image:
+    linear-gradient(to right,rgba(68,88,122,.09) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(68,88,122,.09) 1px,transparent 1px),
+    linear-gradient(to right,rgba(68,88,122,.05) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(68,88,122,.05) 1px,transparent 1px);
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px;
+}
+html[data-fx="liquid"] body{
+  background-image:
+    radial-gradient(38vmax 30vmax at 88% 12%,rgba(213,221,197,.95),transparent 70%),
+    radial-gradient(30vmax 26vmax at 6% 46%,rgba(249,222,198,.95),transparent 70%),
+    radial-gradient(34vmax 30vmax at 92% 84%,rgba(243,221,184,.95),transparent 70%),
+    radial-gradient(22vmax 20vmax at 40% 70%,rgba(255,248,236,.9),transparent 70%);
+  background-attachment:fixed;
+}
+html[data-fx="icons"] body{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='46'%3E%3Crect x='13.5' y='13.5' width='19' height='19' rx='6.5' fill='%23e7e5e4' fill-opacity='.6'/%3E%3C/svg%3E");
+  background-size:46px 46px;
+}
+html.webgl[data-fx="icons"] body{background-image:none}
+
+.fx-canvas{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;z-index:-1;pointer-events:none;display:block;
+  opacity:0;transition:opacity .4s ease}
+.fx-canvas.is-in{opacity:1}
+.fx-canvas.is-out{opacity:0;transition-duration:.22s}
+
+/* ---------- 4. Top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:50;height:var(--topbar-h);
+  display:flex;align-items:center;gap:var(--s3);
+  padding-inline:clamp(16px,3vw,32px);
+  border-bottom:1px solid var(--line);
+}
+/* the glass lives on a pseudo-element so position:fixed children (the mobile sheet) still use the viewport */
+.topbar::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--glass-bar);
+  -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);transition:background-color var(--theme-dur)}
+.brand{display:inline-flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:-.02em;
+  min-height:var(--tap);white-space:nowrap;font-size:1.02rem}
+.brand-mark{width:28px;height:28px;color:var(--accent);transition:transform .5s var(--ease-spring)}
+.brand:hover .brand-mark{transform:rotate(-8deg) scale(1.06)}
+.brand-dot{fill:var(--pen)}
+html[data-fx="icons"] .brand-dot{fill:var(--brand)}
+html[data-fx="liquid"] .brand-dot{fill:#D9A066}
+.brand-sep{color:var(--accent);margin-inline:2px}
+
+.menu-panel{display:flex;align-items:center;gap:var(--s3);flex:1;min-width:0}
+.sheet-handle{display:none}
+.nav{display:flex;gap:4px;margin-right:auto}
+.nav a{position:relative;display:inline-flex;align-items:center;min-height:var(--tap);padding:0 14px;color:var(--muted);
+  text-decoration:none;font-weight:500;border-radius:var(--radius-ctl);transition:color .2s,background-color .2s}
+.nav a:hover{color:var(--ink);background:color-mix(in srgb,var(--accent-soft) 70%,transparent)}
+.nav a::after{content:"";position:absolute;left:14px;right:14px;bottom:6px;height:2px;border-radius:2px;background:var(--accent);
+  transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease-out)}
+body[data-page="index"] .nav a[data-page="index"],
+body[data-page="balancer"] .nav a[data-page="balancer"],
+body[data-page="polygon-editor"] .nav a[data-page="polygon-editor"],
+body[data-page="maze"] .nav a[data-page="maze"]{color:var(--ink);font-weight:600}
+body[data-page="index"] .nav a[data-page="index"]::after,
+body[data-page="balancer"] .nav a[data-page="balancer"]::after,
+body[data-page="polygon-editor"] .nav a[data-page="polygon-editor"]::after,
+body[data-page="maze"] .nav a[data-page="maze"]::after{transform:scaleX(1)}
+
+.tools{display:flex;align-items:center;gap:12px}
+
+/* segmented control */
+.seg{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;border-radius:calc(var(--radius-ctl) + 3px);
+  background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid var(--line)}
+.seg button{position:relative;z-index:1;min-height:var(--tap);padding:0 14px;border:0;background:none;color:var(--muted);
+  font:inherit;font-weight:600;font-size:.9rem;cursor:pointer;border-radius:var(--radius-ctl);white-space:nowrap;transition:color .25s}
+.seg button[aria-checked="true"]{color:var(--ink)}
+.seg button:hover{color:var(--ink)}
+.seg button:active{transform:scale(.97)}
+.seg-ind{position:absolute;z-index:0;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:var(--radius-ctl);
+  background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px -6px rgba(0,0,0,.18);
+  transform:translateX(calc(var(--seg-i,0) * 100%));transition:transform .45s var(--ease-spring),background-color var(--theme-dur),border-radius var(--theme-dur)}
+html[data-fx="liquid"] .seg-ind{--seg-i:1}
+html[data-fx="icons"] .seg-ind{--seg-i:2}
+html[data-fx="blueprint"] .seg-ind{box-shadow:0 0 0 1px var(--line-strong),2px 2px 0 rgba(68,88,122,.12)}
+
+/* red pen switch (blueprint only) */
+.pen-switch{display:none;align-items:center;gap:10px;min-height:var(--tap);padding:0 12px 0 8px;border:0;background:none;color:var(--ink);
+  font:inherit;font-weight:500;font-size:.9rem;cursor:pointer;border-radius:var(--radius-ctl);white-space:nowrap}
+html[data-fx="blueprint"] .pen-switch{display:inline-flex}
+.pen-track{position:relative;width:40px;height:24px;border-radius:999px;background:var(--line-strong);transition:background-color .25s;flex:none}
+.pen-knob{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);
+  transition:transform .3s var(--ease-spring)}
+.pen-switch[aria-checked="true"] .pen-track{background:var(--pen)}
+.pen-switch[aria-checked="true"] .pen-knob{transform:translateX(16px)}
+.pen-switch:hover .pen-track{filter:brightness(.95)}
+
+/* language toggle */
+.lang-btn{display:inline-flex;align-items:center;min-height:var(--tap);padding:3px;border:1px solid var(--line);border-radius:calc(var(--radius-ctl) + 3px);
+  background:transparent;font:600 .8rem/1 var(--font-mono);cursor:pointer;color:var(--muted)}
+.lang-opt{display:grid;place-items:center;min-width:34px;height:36px;border-radius:var(--radius-ctl);transition:background-color .25s,color .25s}
+html[lang="bg"] .lang-opt[data-l="bg"],html[lang="en"] .lang-opt[data-l="en"]{background:var(--ink);color:var(--bg)}
+
+.menu-btn{display:none;align-items:center;gap:8px;min-height:var(--tap);padding:0 16px;margin-left:auto;border:1px solid var(--line-strong);
+  border-radius:var(--radius-ctl);background:var(--surface);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.menu-btn svg{width:20px;height:20px}
+.sheet-scrim{position:fixed;inset:0;z-index:40;background:rgba(20,23,28,.32);opacity:0;transition:opacity .3s}
+.sheet-scrim.show{opacity:1}
+
+@media (max-width:1180px){
+  .menu-btn{display:inline-flex}
+  .menu-panel{
+    position:fixed;left:0;right:0;bottom:0;z-index:90;flex-direction:column;align-items:stretch;gap:var(--s3);
+    max-height:88vh;overflow:auto;overscroll-behavior:contain;
+    padding:var(--s1) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom));
+    background:var(--surface);border-radius:22px 22px 0 0;border:1px solid var(--line);
+    box-shadow:0 -20px 60px -20px rgba(0,0,0,.3);
+    transform:translateY(105%);visibility:hidden;transition:transform .38s var(--ease-out),visibility 0s linear .38s,background-color var(--theme-dur);
+  }
+  .menu-panel.open{transform:none;visibility:visible;transition:transform .38s var(--ease-out),visibility 0s,background-color var(--theme-dur)}
+  .sheet-handle{display:block;width:44px;height:5px;border-radius:5px;background:var(--line-strong);margin:4px auto 0}
+  .nav{flex-direction:column;margin:0}
+  .nav a{font-size:1.25rem;min-height:52px;padding:0 12px;font-weight:600}
+  .nav a::after{left:0;right:auto;top:14px;bottom:14px;width:3px;height:auto;transform:scaleY(0)}
+  body[data-page] .nav a[data-page]::after{transform:scaleY(0)}
+  body[data-page="index"] .nav a[data-page="index"]::after,
+  body[data-page="balancer"] .nav a[data-page="balancer"]::after,
+  body[data-page="polygon-editor"] .nav a[data-page="polygon-editor"]::after,
+  body[data-page="maze"] .nav a[data-page="maze"]::after{transform:scaleY(1)}
+  .tools{flex-direction:column;align-items:stretch;gap:var(--s2);padding-top:var(--s2);border-top:1px solid var(--line)}
+  .pen-switch{justify-content:space-between;flex-direction:row-reverse;padding:0 4px}
+  .lang-btn{align-self:flex-start}
+}
+@media (max-width:420px){ .brand-word{font-size:.95rem} }
+
+/* ---------- 5. Layout + components ---------- */
+.wrap{width:100%;max-width:1240px;margin-inline:auto;padding-inline:clamp(16px,4vw,40px)}
+main{display:block}
+.page-head{padding-block:clamp(32px,6vw,72px) clamp(24px,3vw,40px)}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font:500 .78rem/1.2 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.eyebrow::before{content:"";width:22px;height:1px;background:currentColor}
+.page-title{font-size:clamp(2.1rem,1.3rem + 3vw,3.6rem);margin-top:var(--s2)}
+.lede{margin-top:var(--s2);max-width:62ch;color:var(--muted);font-size:clamp(1rem,.95rem + .3vw,1.18rem)}
+
+.fx-card{position:relative;background:var(--glass);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow);
+  padding:clamp(16px,2.4vw,28px)}
+@media (hover:hover){ .fx-card{-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2)} }
+.card-title{font-size:1.08rem;letter-spacing:-.015em;display:flex;align-items:baseline;justify-content:space-between;gap:var(--s1)}
+.card-kicker{font:500 .72rem/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons + fields */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap);padding:0 18px;
+  border:1px solid var(--line-strong);border-radius:var(--radius-ctl);background:var(--surface);color:var(--ink);
+  font:inherit;font-weight:600;font-size:.92rem;cursor:pointer;white-space:nowrap;text-decoration:none;
+  transition:transform .18s var(--ease-out),box-shadow .2s,background-color var(--theme-dur),color var(--theme-dur),border-color var(--theme-dur)}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 16px -8px rgba(0,0,0,.25)}
+.btn:active:not(:disabled){transform:scale(.97);box-shadow:none}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn-primary:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn-danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.btn-danger:hover:not(:disabled){background:var(--bad-soft)}
+.btn-ghost{background:transparent}
+.btn-icon{width:var(--tap);padding:0;flex:none}
+.btn-icon svg{width:18px;height:18px}
+.field{min-height:var(--tap);width:100%;min-width:0;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--radius-ctl);
+  background:var(--surface);color:var(--ink);font:500 1rem var(--font-mono);font-variant-numeric:tabular-nums;
+  transition:border-color .2s,box-shadow .2s,background-color var(--theme-dur)}
+.field:hover{border-color:var(--muted)}
+.field:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.field::placeholder{color:var(--muted);opacity:.8}
+
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font:600 .78rem/1.3 var(--font-ui)}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.bad{background:var(--bad-soft);color:var(--bad)}
+.badge.neutral{background:var(--accent-soft);color:var(--accent)}
+
+.stat{display:flex;flex-direction:column;gap:4px}
+.stat-label{font:500 .72rem/1.2 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.stat-num{font:600 clamp(1.5rem,1.1rem + 1.4vw,2.2rem)/1.05 var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat-sub{font-size:.85rem;color:var(--muted)}
+
+/* highlighter + red pen notes */
+mark.hl{color:inherit;background:linear-gradient(transparent 58%,var(--mark) 58%,var(--mark) 90%,transparent 90%);padding-inline:.06em}
+html[data-fx="liquid"] mark.hl{background:linear-gradient(transparent 62%,#F2C9A0 62%,#F2C9A0 88%,transparent 88%)}
+.pen-note{display:none;font-family:var(--font-note);font-weight:600;color:var(--pen);line-height:1.1;pointer-events:none}
+html[data-fx="blueprint"][data-pen="on"] .pen-note{display:block}
+
+/* footer */
+.site-foot{margin-top:clamp(48px,8vw,96px);padding-block:var(--s4) var(--s5);border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}
+.site-foot .wrap{display:flex;flex-wrap:wrap;gap:var(--s2);justify-content:space-between;align-items:center}
+.site-foot a{display:inline-flex;align-items:center;gap:8px;min-height:var(--tap);color:var(--ink);font-weight:600;text-decoration:none}
+.site-foot a:hover{color:var(--accent)}
+.site-foot svg{width:20px;height:20px}
+
+/* text reveal */
+.rw{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.08em;margin-bottom:-.08em}
+.rw > span{display:inline-block;animation:rwIn .9s var(--ease-out) both;animation-delay:calc(var(--i,0) * 70ms + 80ms)}
+@keyframes rwIn{from{transform:translateY(105%);opacity:0}}
+.fade-up{animation:fadeUp .8s var(--ease-out) both;animation-delay:var(--d,0ms)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}}
+
+/* ---------- 6. 3D cards (from tilt reference) ---------- */
+html.fx .tilt{position:relative;transform-style:preserve-3d;
+  transition:opacity .7s ease,transform .5s var(--ease-out),box-shadow .5s ease,background-color var(--theme-dur),border-color var(--theme-dur),border-radius var(--theme-dur)}
+html.fx .tilt.tilting,
+html.fx .tilt.rolling{
+  transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) rotate(var(--base,0deg)) translateY(var(--lift,0px)) scale(var(--sc,1));
+}
+html.fx .tilt.tilting{
+  --lift:-8px;--sc:1.015;z-index:2;
+  transition:opacity .7s ease,transform .2s var(--ease-out),box-shadow .2s ease,background-color var(--theme-dur),border-color var(--theme-dur);
+  box-shadow:var(--sx,0px) calc(var(--sy,0px) + 28px) 50px -14px var(--tilt-shadow),0 2px 6px rgba(0,0,0,.05);
+}
+html.fx .tilt h3{transition:transform .35s var(--ease-out)}
+html.fx .tilt.tilting > h3,
+html.fx .tilt.tilting > * > h3{transform:translateZ(30px)}
+html.fx .tilt .glare{
+  position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;opacity:0;transition:opacity .35s ease;
+  background:radial-gradient(circle at var(--gx,50%) var(--gy,0%),rgba(255,255,255,.42),rgba(255,255,255,0) 42%,var(--tilt-edge) 100%);
+}
+html.fx .tilt.tilting .glare{opacity:1}
+html.fx .tilt.rolling .glare{opacity:.3}
+
+/* ---------- 7. Phone tilt permission pill (from orient reference) ---------- */
+.tilt-ask{position:fixed;left:12px;bottom:calc(var(--tilt-ask-bottom,16px) + env(safe-area-inset-bottom));z-index:80;display:flex;align-items:stretch;
+  background:var(--ink);color:#fff;border-radius:999px;box-shadow:0 10px 30px -8px rgba(0,0,0,.35);animation:tiltAskIn .5s var(--ease-out) both;max-width:calc(100vw - 24px)}
+.tilt-ask button{font:600 14px/1.2 inherit;font-family:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+.tilt-ask .go{display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;text-align:left}
+.tilt-ask .x{width:44px;font-size:20px;opacity:.7}
+.tilt-ask button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:999px}
+@keyframes tiltAskIn{from{opacity:0;transform:translateY(12px)}}
+
+/* ---------- 8. Reduced motion ---------- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;
+    transition-duration:1ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
+  .rw > span,.fade-up{animation:none!important}
+}
+
+</style>
+<style>
+  :root{--peek:188px}
+  .app{display:grid;grid-template-columns:minmax(340px,420px) minmax(0,1fr);gap:clamp(16px,2vw,24px);
+    padding-block:clamp(16px,2vw,24px);height:calc(100vh - var(--topbar-h));height:calc(100dvh - var(--topbar-h));min-height:560px}
+
+  /* ---------- side panel ---------- */
+  .side{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+  .side-head{padding:clamp(16px,2vw,24px) clamp(16px,2vw,24px) 0}
+  .side-head h1{font-size:clamp(1.5rem,1.2rem + 1vw,2rem)}
+  .side-head p{margin-top:6px;color:var(--muted);font-size:.94rem}
+  .sheet-toggle{display:none}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s1);padding:var(--s2) clamp(16px,2vw,24px)}
+  .stats .fx-card{padding:12px 14px;gap:2px;box-shadow:none}
+  .stats .stat-num{font-size:1.5rem}
+  .stats .stat-num.ok{color:var(--ok)}.stats .stat-num.bad{color:var(--bad)}
+
+  .tabs{display:flex;gap:4px;padding:0 clamp(16px,2vw,24px);border-bottom:1px solid var(--line)}
+  .tab{position:relative;display:inline-flex;align-items:center;gap:8px;min-height:var(--tap);padding:0 14px;border:0;background:none;
+    color:var(--muted);font:inherit;font-weight:600;cursor:pointer;border-radius:var(--radius-ctl) var(--radius-ctl) 0 0}
+  .tab::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--accent);
+    transform:scaleX(0);transition:transform .35s var(--ease-out)}
+  .tab[aria-selected="true"]{color:var(--ink)}
+  .tab[aria-selected="true"]::after{transform:scaleX(1)}
+  .tab:hover{color:var(--ink)}
+  .count{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;border-radius:999px;
+    background:color-mix(in srgb,var(--ink) 7%,transparent);font:600 .75rem var(--font-mono);font-variant-numeric:tabular-nums}
+  .tab[aria-selected="true"] .count{background:var(--accent);color:var(--on-accent)}
+
+  .panel{flex:1;min-height:0;overflow:auto;padding:var(--s2) clamp(16px,2vw,24px) var(--s3)}
+  .panel[hidden]{display:none}
+  .hint{display:flex;gap:10px;align-items:flex-start;margin-bottom:var(--s2);padding:12px 14px;border-radius:var(--radius);
+    background:var(--accent-soft);color:var(--ink);font-size:.9rem}
+  .hint svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--accent)}
+  .toolbar{display:flex;gap:var(--s1);flex-wrap:wrap;margin-bottom:var(--s2)}
+  .legend{display:flex;gap:var(--s2);font-size:.88rem;margin-bottom:var(--s1);color:var(--muted)}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 2px #fff,0 0 0 3px var(--line)}
+
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th,td{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font:600 .7rem/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.1em;padding-block:10px}
+  td.num{font-family:var(--font-mono);font-size:.82rem;font-variant-numeric:tabular-nums}
+  td.idx{font:600 .8rem var(--font-mono);color:var(--accent);width:28px}
+  td.actions{white-space:nowrap;text-align:right}
+  td.actions .btn{margin-left:2px;width:40px;min-height:40px}
+  @media (pointer:coarse){ td.actions .btn{width:var(--tap);min-height:var(--tap)} }
+  tbody tr{transition:background-color .2s}
+  tbody tr:hover{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+  .empty{color:var(--muted);font-style:italic;padding:16px 4px}
+
+  /* ---------- map ---------- */
+  .map-card{padding:0;overflow:hidden;isolation:isolate;min-height:0}
+  #map{width:100%;height:100%;background:var(--surface)}
+  .leaflet-container{font-family:var(--font-ui)}
+  .leaflet-bar{border:1px solid var(--line)!important;box-shadow:var(--shadow)!important;border-radius:var(--radius-ctl)!important;overflow:hidden}
+  .leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important;color:var(--ink)!important;background:var(--surface)!important}
+  @media (pointer:coarse){ .leaflet-bar a{width:var(--tap)!important;height:var(--tap)!important;line-height:var(--tap)!important} }
+  .leaflet-bar a:hover{background:var(--accent-soft)!important}
+  .leaflet-control-attribution{font-size:11px;background:color-mix(in srgb,var(--surface) 85%,transparent)!important}
+  .vertex-label{background:var(--accent);color:var(--on-accent);border:none;border-radius:999px;font:600 11px var(--font-mono);padding:1px 7px;box-shadow:none}
+  .vertex-label::before{display:none}
+
+  /* ---------- modal ---------- */
+  .modal-backdrop{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:var(--s2);
+    background:rgba(20,23,28,.38)}
+  .modal-backdrop[hidden]{display:none}
+  .modal{width:min(640px,100%);padding:clamp(18px,3vw,28px);background:var(--surface);animation:modalIn .3s var(--ease-out)}
+  @keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(.98)}}
+  .modal h2{font-size:1.25rem;margin-bottom:var(--s2)}
+  .modal textarea{width:100%;height:260px;padding:12px;border:1px solid var(--line-strong);border-radius:var(--radius);
+    background:color-mix(in srgb,var(--ink) 3%,var(--surface));color:var(--ink);font:500 .85rem/1.55 var(--font-mono);resize:vertical}
+  .modal .row{display:flex;justify-content:flex-end;align-items:center;gap:var(--s1);margin-top:var(--s2)}
+  .copied{color:var(--ok);font-size:.88rem;font-weight:600;margin-right:auto}
+
+  /* ---------- mobile: panel becomes a bottom sheet over the map ---------- */
+  @media (max-width:820px){
+    .app{grid-template-columns:1fr;height:auto;min-height:0;padding-bottom:0}
+    .map-card{height:calc(100vh - var(--topbar-h) - var(--peek) - 24px);height:calc(100dvh - var(--topbar-h) - var(--peek) - 24px);min-height:300px}
+    .side{position:fixed;left:0;right:0;bottom:0;z-index:30;max-height:78vh;border-radius:22px 22px 0 0;
+      transform:translateY(calc(100% - var(--peek)));transition:transform .4s var(--ease-out),background-color var(--theme-dur);
+      box-shadow:0 -18px 50px -18px rgba(0,0,0,.3);background:var(--surface);padding-bottom:env(safe-area-inset-bottom)}
+    .side.expanded{transform:none}
+    .sheet-toggle{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:var(--tap);border:0;background:none;
+      color:var(--muted);font:600 .85rem var(--font-ui);cursor:pointer;padding-top:6px}
+    .sheet-toggle::before{content:"";width:44px;height:5px;border-radius:5px;background:var(--line-strong)}
+    .sheet-toggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    .side-head{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+    .stats{order:3}
+    .tabs{order:2}
+    .panel{order:4}
+    body{padding-bottom:var(--peek)}
+    .site-foot{display:none}
+  }
+</style>
+</head>
+<body data-page="polygon-editor">
+<a class="skip-link" href="#main"><span lang="bg">Към съдържанието</span><span lang="en">Skip to content</span></a>
+<header class="topbar" id="topbar">
+  <a class="brand" href="index.html" aria-label="Rado · Arrays Lab">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M10 11v10M16 11v10M22 11v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="22" cy="21" r="2.6" class="brand-dot"/></svg>
+    <span class="brand-word">Rado <span class="brand-sep" aria-hidden="true">·</span> Arrays&nbsp;Lab</span>
+  </a>
+
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu-panel">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span lang="bg">Меню</span><span lang="en">Menu</span>
+  </button>
+
+  <div class="menu-panel" id="menu-panel" data-i18n="aria-label:Меню|Menu">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <nav class="nav" data-i18n="aria-label:Страници|Pages">
+      <a href="index.html" data-page="index"><span lang="bg">Начало</span><span lang="en">Home</span></a>
+      <a href="balancer.html" data-page="balancer"><span lang="bg">Баланс</span><span lang="en">Balancer</span></a>
+      <a href="polygon-editor.html" data-page="polygon-editor"><span lang="bg">Полигон</span><span lang="en">Polygon</span></a>
+      <a href="maze.html" data-page="maze"><span lang="bg">Лабиринт</span><span lang="en">Maze</span></a>
+    </nav>
+
+    <div class="tools">
+      <div class="seg" role="radiogroup" data-i18n="aria-label:Визуален стил|Visual style">
+        <span class="seg-ind" aria-hidden="true"></span>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-fx-set="blueprint"><span lang="bg">Чертеж</span><span lang="en">Blueprint</span></button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-fx-set="liquid"><span lang="bg">Течност</span><span lang="en">Liquid</span></button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-fx-set="icons"><span lang="bg">Икони</span><span lang="en">Icons</span></button>
+      </div>
+
+      <button class="pen-switch" type="button" role="switch" aria-checked="true">
+        <span class="pen-track" aria-hidden="true"><span class="pen-knob"></span></span>
+        <span lang="bg">Червен химикал</span><span lang="en">Red pen</span>
+      </button>
+
+      <button class="lang-btn" type="button" data-i18n="aria-label:Switch to English|Превключи на български">
+        <span class="lang-opt" data-l="bg">BG</span><span class="lang-opt" data-l="en">EN</span>
+      </button>
+    </div>
+  </div>
+</header>
+<div class="sheet-scrim" hidden></div>
+
+
+<main id="main" class="wrap app" tabindex="-1">
+  <aside class="fx-card fx-flat side" id="side" data-i18n="aria-label:Точки и таблици|Points and tables">
+    <button class="sheet-toggle" id="sheetToggle" type="button" aria-expanded="false" aria-controls="side">
+      <span lang="bg">Покажи/скрий панела</span><span lang="en">Show/hide panel</span>
+    </button>
+    <header class="side-head">
+      <p class="eyebrow">07 · Ray casting</p>
+      <h1 style="margin-top:10px"><span lang="bg">Полигон</span><span lang="en">Polygon editor</span></h1>
+      <p><span lang="bg">Начертай многоъгълник, после провери кои точки са вътре.</span><span lang="en">Draw a polygon on the map, then test which points are inside it.</span></p>
+    </header>
+
+    <div class="stats">
+      <div class="fx-card stat"><span class="stat-label"><span lang="bg">Върхове</span><span lang="en">Vertices</span></span><span class="stat-num" id="statVerts">0</span></div>
+      <div class="fx-card stat"><span class="stat-label"><span lang="bg">Вътре</span><span lang="en">Inside</span></span><span class="stat-num ok" id="statIn">0</span></div>
+      <div class="fx-card stat"><span class="stat-label"><span lang="bg">Вън</span><span lang="en">Outside</span></span><span class="stat-num bad" id="statOut">0</span></div>
+    </div>
+    <p class="sr-only" id="pipLive" aria-live="polite"></p>
+
+    <div class="tabs" role="tablist" data-i18n="aria-label:Режим|Mode">
+      <button class="tab" role="tab" id="tab-polygon" aria-selected="true" aria-controls="panel-polygon" data-tab="polygon">
+        <span lang="bg">Полигон</span><span lang="en">Polygon</span> <span class="count" id="polyCount">0</span>
+      </button>
+      <button class="tab" role="tab" id="tab-test" aria-selected="false" aria-controls="panel-test" data-tab="test" tabindex="-1">
+        <span lang="bg">Тестови точки</span><span lang="en">Test points</span> <span class="count" id="testCount">0</span>
+      </button>
+    </div>
+
+    <!-- Polygon tab -->
+    <section class="panel" id="panel-polygon" role="tabpanel" aria-labelledby="tab-polygon" tabindex="0">
+      <p class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v5M12 16v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <span><span lang="bg">Кликни върху картата, за да добавиш връх на полигона.</span><span lang="en">Click on the map to add a polygon point.</span></span></p>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="viewArrayBtn" type="button"><span lang="bg">Виж като масив</span><span lang="en">View as Array</span></button>
+        <button class="btn btn-danger" id="clearPolyBtn" type="button"><span lang="bg">Изчисти полигона</span><span lang="en">Clear polygon</span></button>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Lat</th><th>Lng</th><th class="sr-only-th"><span class="sr-only"><span lang="bg">Действия</span><span lang="en">Actions</span></span></th></tr></thead>
+        <tbody id="polyTable"></tbody>
+      </table>
+    </section>
+
+    <!-- Test Points tab -->
+    <section class="panel" id="panel-test" role="tabpanel" aria-labelledby="tab-test" tabindex="0" hidden>
+      <p class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v5M12 16v.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <span><span lang="bg">Кликни върху картата, за да добавиш тестова точка. Зелено = вътре, червено = вън.</span><span lang="en">Click on the map to add a test point. Green = inside the polygon, red = outside.</span></span></p>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--ok)"></span><span lang="bg">Вътре</span><span lang="en">Inside</span></span>
+        <span><span class="dot" style="background:var(--bad)"></span><span lang="bg">Вън</span><span lang="en">Outside</span></span>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-danger" id="clearTestBtn" type="button"><span lang="bg">Изчисти тестовите точки</span><span lang="en">Clear test points</span></button>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Lat</th><th>Lng</th><th><span lang="bg">Резултат</span><span lang="en">Result</span></th><th><span class="sr-only"><span lang="bg">Действия</span><span lang="en">Actions</span></span></th></tr></thead>
+        <tbody id="testTable"></tbody>
+      </table>
+    </section>
+  </aside>
+
+  <div class="fx-card fx-flat map-card">
+    <div id="map" role="application" data-i18n="aria-label:Карта: кликни, за да добавиш точка|Map: click to add a point"></div>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>Радослав Чакъров · Aerial videography enthusiast</span>
+    <a href="https://github.com/waitingboy-collab" rel="noopener">github.com/waitingboy-collab</a>
+  </div>
+</footer>
+
+<!-- "View as Array" modal -->
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal fx-card fx-flat" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"><span lang="bg">Полигонът като масив</span><span lang="en">Polygon as array</span></h2>
+    <textarea id="jsonOutput" readonly data-i18n="aria-label:Полигонът като JSON|Polygon as JSON"></textarea>
+    <div class="row">
+      <span class="copied" id="copiedMsg" role="status"></span>
+      <button class="btn btn-primary" id="copyBtn" type="button"><span lang="bg">Копирай</span><span lang="en">Copy</span></button>
+      <button class="btn" id="closeModalBtn" type="button"><span lang="bg">Затвори</span><span lang="en">Close</span></button>
+    </div>
+  </div>
+</div>
+
+<script data-inlined="fx/orient.js">
+/* ---------- Наклон на телефона (жироскоп) [from shared__orient.js] ----------
+   Публикува window.RadoTilt = { on, x, y } — наклон спрямо това как държиш телефона
+   (x: наляво/надясно, y: напред/назад, от -1 до 1) и събитие "radotilt".
+   Базата бавно се нагласява, така че ефектът реагира на промяната в наклона.
+   На iPhone браузърът иска разрешение, затова се показва малък бутон. */
+(function(){
+  'use strict';
+  var T = window.RadoTilt = { on:false, x:0, y:0 };
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var touch = window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches;
+  if (reduce || !touch || !('DeviceOrientationEvent' in window)) return;
+
+  var bx = null, by = 0, sx = 0, sy = 0, lastT = 0, RANGE = 22;
+  function angle(){
+    var a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+    return ((a % 360) + 360) % 360;
+  }
+  function onOrient(e){
+    if (e.beta == null || e.gamma == null) return;
+    var a = angle(), gx, gy;
+    if (a === 90){ gx = e.beta; gy = -e.gamma; }
+    else if (a === 270){ gx = -e.beta; gy = e.gamma; }
+    else { gx = e.gamma; gy = e.beta; }
+    var now = performance.now(), dt = lastT ? Math.min(.1, (now - lastT) / 1000) : .016; lastT = now;
+    if (bx === null){ bx = gx; by = gy; }
+    var k = Math.min(1, dt * .45);            // базата догонва за ~2 секунди
+    bx += (gx - bx) * k; by += (gy - by) * k;
+    var tx = Math.max(-1, Math.min(1, (gx - bx) / RANGE));
+    var ty = Math.max(-1, Math.min(1, (gy - by) / RANGE));
+    sx += (tx - sx) * .25; sy += (ty - sy) * .25;
+    T.x = sx; T.y = sy;
+    if (!T.on){ T.on = true; if (btn){ btn.remove(); btn = null; } }
+    window.dispatchEvent(new Event('radotilt'));
+  }
+  function listen(){ addEventListener('deviceorientation', onOrient, { passive:true }); }
+
+  var btn = null;
+  listen();                                   // Android и повечето браузъри: работи директно
+  var needsAsk = typeof DeviceOrientationEvent.requestPermission === 'function';
+  if (!needsAsk) return;
+
+  var KEY = 'rado-tilt-dismissed';
+  try { if (localStorage.getItem(KEY)) return; } catch(_){}
+  function label(){ return document.documentElement.lang === 'bg' ? 'Наклони телефона — включи ефекта' : 'Tilt your phone — enable effect'; }
+  btn = document.createElement('div');
+  btn.className = 'tilt-ask';
+  btn.innerHTML = '<button type="button" class="go"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2" transform="rotate(-14 12 12)"/><path d="M3 9.5c-.8 1.7-.8 3.3 0 5M21 9.5c.8 1.7.8 3.3 0 5"/></svg><span></span></button><button type="button" class="x">×</button>';
+  var span = btn.querySelector('span'), x = btn.querySelector('.x');
+  function relabel(){ span.textContent = label(); x.setAttribute('aria-label', document.documentElement.lang === 'bg' ? 'Затвори' : 'Close'); }
+  relabel();
+  new MutationObserver(relabel).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
+  x.addEventListener('click', function(){ try { localStorage.setItem(KEY, '1'); } catch(_){} btn.remove(); });
+  btn.querySelector('.go').addEventListener('click', function(){
+    DeviceOrientationEvent.requestPermission().then(function(r){
+      if (r !== 'granted') { try { localStorage.setItem(KEY, '1'); } catch(_){} }
+      btn.remove();
+    }).catch(function(){ btn.remove(); });
+  });
+  // бутонът е нужен само ако няма данни без разрешение (iPhone)
+  setTimeout(function(){ if (!T.on && btn) document.body.appendChild(btn); }, 1800);
+})();
+
+</script>
+<script data-inlined="fx/tilt.js">
+/* ---------- 3D карти: изпъкват към посетителя [from shared__tilt.js] ----------
+   • С мишка: картата се накланя към показалеца, повдига се, заглавието излиза
+     напред, а по нея минава отблясък.
+   • На телефон: картите леко се превъртат като барабан, докато минават през екрана,
+     и се накланят заедно с телефона (жироскоп).
+   • При prefers-reduced-motion нищо не се движи.
+   Lab: works on .fx-card; working areas (map, maze grid, scale, input columns)
+   are marked .fx-flat and never tilt. */
+(function(){
+  'use strict';
+  var SELECTOR = '.fx-card:not(.fx-flat)';
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !('IntersectionObserver' in window)) return;
+  var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var cards = Array.prototype.slice.call(document.querySelectorAll(SELECTOR));
+  if (!cards.length) return;
+  document.documentElement.classList.add('fx');
+
+  cards.forEach(function(c){
+    c.classList.add('tilt');
+    var g = document.createElement('span');
+    g.className = 'glare'; g.setAttribute('aria-hidden', 'true');
+    c.appendChild(g);
+  });
+
+  function set(c, rx, ry, gx, gy){
+    c.style.setProperty('--rx', rx.toFixed(2) + 'deg');
+    c.style.setProperty('--ry', ry.toFixed(2) + 'deg');
+    c.style.setProperty('--gx', gx.toFixed(1) + '%');
+    c.style.setProperty('--gy', gy.toFixed(1) + '%');
+    c.style.setProperty('--sx', (-ry * 1.4).toFixed(1) + 'px');
+    c.style.setProperty('--sy', (rx * 1.4).toFixed(1) + 'px');
+  }
+
+  if (fine){
+    cards.forEach(function(c){
+      var raf = 0, ex = 0, ey = 0;
+      c.addEventListener('pointerenter', function(){ c.classList.add('tilting'); });
+      c.addEventListener('pointermove', function(e){
+        ex = e.clientX; ey = e.clientY;
+        if (raf) return;
+        raf = requestAnimationFrame(function(){
+          raf = 0;
+          var r = c.getBoundingClientRect();
+          var MAX = r.width > 700 ? 5 : 10;     // широките карти се накланят по-малко
+          var x = Math.min(1, Math.max(0, (ex - r.left) / r.width));
+          var y = Math.min(1, Math.max(0, (ey - r.top) / r.height));
+          set(c, (.5 - y) * MAX, (x - .5) * MAX, x * 100, y * 100);
+        });
+      });
+      c.addEventListener('pointerleave', function(){
+        if (raf){ cancelAnimationFrame(raf); raf = 0; }
+        c.classList.remove('tilting'); set(c, 0, 0, 50, 0);
+      });
+    });
+    return;
+  }
+
+  // телефон: „барабан“ при скрол — само за видимите карти; първо четем, после пишем
+  var vis = [];
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      var i = vis.indexOf(e.target);
+      if (e.isIntersecting && i < 0) vis.push(e.target);
+      if (!e.isIntersecting && i >= 0) vis.splice(i, 1);
+    });
+    queue();
+  }, { rootMargin: '10% 0px' });
+  cards.forEach(function(c){ c.classList.add('rolling'); io.observe(c); });
+  var pending = false;
+  function update(){
+    pending = false;
+    var vh = window.innerHeight, rects = vis.map(function(c){ return c.getBoundingClientRect(); });
+    vis.forEach(function(c, i){
+      var r = rects[i];
+      var k = Math.max(-1, Math.min(1, ((r.top + r.height / 2) - vh / 2) / vh)); // -1 горе … 1 долу
+      var T = window.RadoTilt || { x:0, y:0 };
+      // наклонът на телефона завърта картата и мести отблясъка
+      set(c, -k * 5 - T.y * 9, T.x * 12, 50 - T.x * 60, 50 + k * 70 - T.y * 60);
+    });
+  }
+  function queue(){ if (!pending){ pending = true; requestAnimationFrame(update); } }
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  addEventListener('radotilt', queue);
+})();
+
+</script>
+<script data-inlined="fx/gl-blueprint.js">
+/* ---------- WebGL „Чертеж“ (Blueprint) [from variant-A-blueprint__rado-skills__webgl.js] ----------
+   • Мрежата си остава в CSS, за да се превърта гладко заедно със страницата.
+   • WebGL е прозрачен слой отгоре: едва видими контури като траектории на CNC
+     инструмент, лупа с мерник около мишката и червена мастилена следа.
+     Без мишка (телефон) химикалът сам слага отметки, кръгчета и подчертавания.
+   • Ключът „Червен химикал“ (body.pen-off) спира и мастилото.
+   • Рисува се рядко, когато нищо не се движи, и изобщо не по време на скрол без мастило.
+   Lab changes: RadoFX.register lifecycle, every listener on one AbortController,
+   ~30 fps cap while active, unmount() loses the context and removes the canvas. */
+(function(){
+  'use strict';
+  var FX = window.RadoFX = window.RadoFX || { variants:{}, glCount:0, register:function(n, v){ this.variants[n] = v; } };
+  var live = null;
+
+  function mount(){
+    if (live) return live.cv;
+    var root = document.documentElement, body = document.body;
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var finePointer = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    var ac = new AbortController();
+    function on(t, type, fn, opts){ opts = opts || {}; opts.signal = ac.signal; t.addEventListener(type, fn, opts); }
+
+    var cv = document.createElement('canvas');
+    cv.id = 'gl-paper'; cv.className = 'fx-canvas'; cv.setAttribute('aria-hidden', 'true');
+    body.insertBefore(cv, body.firstChild);
+    var gl = cv.getContext('webgl', { antialias:false, alpha:true, premultipliedAlpha:true, powerPreference:'low-power' });
+    if (!gl){ cv.remove(); return null; }
+    FX.glCount++;
+    var dead = false;
+    function bail(){ dead = true; ac.abort(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); FX.glCount--; return null; }
+    var deriv = gl.getExtension('OES_standard_derivatives');
+
+    var MAXP = 48, LIFE = 1.9;
+    var vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+    var fs = [
+    deriv ? '#extension GL_OES_standard_derivatives : enable\n#define HAS_D 1' : '',
+    'precision highp float;',
+    'uniform vec2 uRes; uniform float uDpr; uniform float uTime; uniform float uScroll;',
+    'uniform vec2 uMouse; uniform vec2 uLight; uniform float uCross; uniform float uR; uniform vec3 uSq; uniform vec2 uLdir; uniform float uLens; uniform float uPen; uniform float uLife;',
+    'uniform int uCount; uniform vec4 uPts[' + MAXP + '];',
+    'const vec3 PAPER = vec3(.953,.961,.957);',
+    'const vec3 MACHINE = vec3(.267,.345,.478);',
+    'const vec3 PEN = vec3(.784,.137,.173);',
+    'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }',
+    'float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);',
+    '  return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x), mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),u.x), u.y); }',
+    'float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<3;i++){ v+=a*noise(p); p=p*2.02+11.3; a*=.5; } return v; }',
+    'float gridLine(vec2 c, float step, float w, float px){',
+    '  vec2 d = abs(mod(c + .5*step, step) - .5*step);',
+    '  vec2 l = 1. - smoothstep(.5*w - .5*px, .5*w + .5*px, d);',
+    '  return max(l.x, l.y); }',
+    'float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.); return length(pa-ba*h); }',
+    'vec4 over(vec4 dst, vec3 c, float a){ return vec4(c*a + dst.rgb*(1.-a), a + dst.a*(1.-a)); }',  // премултиплициран цвят
+    'void main(){',
+    '  float px = 1./uDpr;',
+    '  vec2 v = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;',
+    '  vec4 o = vec4(0.);',
+    // CNC контури, вързани за прозореца (бавно текат)
+    '  float n = fbm(v/360. + vec2(uTime*.012, -uTime*.008));',
+    '  float k = n*14.; float cd = .5 - abs(fract(k)-.5);',
+    '#ifdef HAS_D',
+    '  float aw = fwidth(k)*.9;',
+    '#else',
+    '  float aw = .03;',
+    '#endif',
+    '  o = over(o, MACHINE, (1. - smoothstep(aw*.4, aw*1.2, cd)) * .07);',
+    // релеф: контурите са релефни хребети, осветени от показалеца (или от бавно обикаляща светлина)
+    '#ifdef HAS_D',
+    '  float ridge = 1. - smoothstep(0., .13, cd);',
+    '  float Hh = ridge*.22 + n*.8;',
+    '  float K = 7.*uDpr;',
+    '  vec3 nn = normalize(vec3(-dFdx(Hh)*K, -dFdy(Hh)*K, 1.));',
+    '  vec2 lp = vec2(uLight.x*uDpr, uRes.y - uLight.y*uDpr);',
+    '  vec3 L = normalize(vec3(lp - gl_FragCoord.xy, 260.*uDpr));',
+    '  float shd = dot(nn, L) - L.z;',
+    '  o = over(o, vec3(1.), clamp(shd*.9, 0., .20));',
+    '  o = over(o, MACHINE, clamp(-shd*.5, 0., .07));',
+    '#endif',
+    // изпъкване: под показалеца хартията се издува като купол
+    '  vec2 dm = v - uMouse;',
+    '  float sa = dot(dm, uSq.xy);',
+    '  vec2 dq = uSq.xy * (sa / uSq.z) + (dm - uSq.xy * sa) * sqrt(uSq.z);',
+    '  float rr = length(dq);',
+    '  float R = uR;',
+    '  if (uLens > .01 && rr < R + 26.){',
+    '    float f = min(rr / R, 1.);',
+    '    float inside = 1. - smoothstep(R - 2., R, rr);',
+    '    vec2 g = uMouse + dm * mix(1., .52 + .48*f*f, uLens) + vec2(0., uScroll) - .5;',
+    '    o = over(o, PAPER, inside);',
+    '    o = over(o, MACHINE, inside * gridLine(g, 24., 1., px) * .05);',
+    '    o = over(o, MACHINE, inside * gridLine(g, 120., 1., px) * .09);',
+    '    vec3 dn = normalize(vec3(dq / R * 1.15, sqrt(max(1. - f*f, 0.)) + .05));',
+    '    vec3 Ld = normalize(vec3(uLdir, .66));',
+    '    float ds = (dot(dn, Ld) - Ld.z) * uLens;',
+    '    o = over(o, vec3(1.), inside * clamp(ds*.9, 0., .55));',
+    '    o = over(o, MACHINE, inside * clamp(-ds*.45, 0., .22));',
+    '    float sp = pow(max(dot(dn, normalize(Ld + vec3(0.,0.,1.))), 0.), 36.);',
+    '    o = over(o, vec3(1.), inside * sp * .55 * uLens);',
+    '    float outer = smoothstep(R + 24., R, rr) * (1. - inside);',
+    '    float side = clamp(dot(dm / max(rr, 1.), vec2(.6, .8)), 0., 1.);',
+    '    o = over(o, MACHINE, outer * side * .16 * uLens);',
+    '    float ring = 1. - smoothstep(.6, .6+px*1.5, abs(rr - 22.));',
+    '    float crs = (1. - smoothstep(.45, .45+px, min(abs(dm.x), abs(dm.y)))) * step(30., rr) * (1. - smoothstep(48., 64., rr));',
+    '    o = over(o, MACHINE, (ring*.35 + crs*.30) * uLens * uCross);',
+    '  }',
+    // червено мастило (в координати на страницата)
+    '  if (uCount > 1 && uPen > .01){',
+    '    vec2 page = v + vec2(0., uScroll);',
+    '    float ink = 0.;',
+    '    for (int i = 0; i < ' + (MAXP - 1) + '; i++){',
+    '      if (i >= uCount - 1) break;',
+    '      vec4 a = uPts[i], b = uPts[i+1];',
+    '      if (b.w > .5) continue;',
+    '      float age = max(a.z, b.z) / uLife; if (age >= 1.) continue;',
+    '      float w = mix(2.2, .7, age);',
+    '      float d = seg(page, a.xy, b.xy);',
+    '      ink = max(ink, (1. - smoothstep(w - px, w + px, d)) * pow(1. - age, 1.4));',
+    '    }',
+    '    o = over(o, PEN, ink * .92 * uPen);',
+    '  }',
+    '  gl_FragColor = o;',
+    '}'].join('\n');
+
+    function sh(t, s){ var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)){ console.warn(gl.getShaderInfoLog(o)); return null; } return o; }
+    var a = sh(gl.VERTEX_SHADER, vs), b = sh(gl.FRAGMENT_SHADER, fs);
+    if (!a || !b) return bail();
+    var pr = gl.createProgram(); gl.attachShader(pr, a); gl.attachShader(pr, b); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return bail();
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    var U = {}; ['uRes','uDpr','uTime','uScroll','uMouse','uLight','uCross','uR','uSq','uLdir','uLens','uPen','uLife','uCount','uPts'].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
+    gl.clearColor(0, 0, 0, 0);
+    root.classList.add('webgl');
+
+    var W = 0, H = 0, dpr = 1;
+    function resize(){
+      // с мишка: до 1.5x за чиста лупа; на телефон 1x стига за меките контури и мастилото
+      dpr = Math.min(window.devicePixelRatio || 1, finePointer ? 1.5 : 1);
+      W = Math.max(1, Math.round(cv.clientWidth * dpr)); H = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
+      force = true; kick();
+    }
+
+    /* ---- мастилото ---- */
+    var pts = [], buf = new Float32Array(MAXP * 4);
+    function now(){ return performance.now() / 1000; }
+    function addPt(x, y, start, t){
+      var last = pts[pts.length - 1];
+      if (!start && last){ var dx = x - last.x, dy = y - last.y; if (dx*dx + dy*dy < 36) return; if (dx*dx + dy*dy > 140*140) start = true; }
+      pts.push({ x:x, y:y, t:t || now(), s:start ? 1 : 0 });
+      if (pts.length > MAXP) pts.shift();
+      kick();
+    }
+    function penOn(){ return !body.classList.contains('pen-off'); }
+
+    var mouse = { x:-999, y:-999 }, lens = 0, lensTarget = 0, lastHuman = -10, lastScroll = -10, force = true;
+    var touching = false, lightX = -999, lightY = -999;
+    var mb = { vx:0, vy:0 }, lastTouchT = 0, lastStep = 0;
+    on(window, 'pointermove', function(e){
+      lastHuman = now();
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen'){
+        touching = false; mouse.x = e.clientX; mouse.y = e.clientY; lensTarget = 1; force = true;
+        if (penOn()) addPt(e.clientX, e.clientY + scrollY, false);
+        kick();
+      }
+    }, { passive:true });
+    on(document, 'mouseleave', function(){ lensTarget = 0; kick(); });
+    // докосване: куполът се издува под пръста (без мастило — то е за мишката и автопилота)
+    function onTouch(e){
+      var tt = e.touches && e.touches[0]; if (!tt) return;
+      var t = now(), dt = Math.max(.008, t - lastTouchT);
+      if (touching && e.type === 'touchmove'){ mb.vx = (tt.clientX - mouse.x) / dt; mb.vy = (tt.clientY - mouse.y) / dt; } else { mb.vx = mb.vy = 0; }
+      lastTouchT = t; touching = true; mouse.x = tt.clientX; mouse.y = tt.clientY; lensTarget = 1; force = true; kick();
+    }
+    on(window, 'touchstart', onTouch, { passive:true });
+    on(window, 'touchmove', onTouch, { passive:true });
+    on(window, 'touchend', function(e){ if (!e.touches || !e.touches.length){ touching = false; if (!marbleOn()) lensTarget = 0; kick(); } }, { passive:true });
+    on(window, 'touchcancel', function(){ touching = false; if (!marbleOn()) lensTarget = 0; kick(); }, { passive:true });
+
+    /* ---- топче: при наклон на телефона куполът се търкаля като топче под хартията ---- */
+    function marbleOn(){ return !finePointer && window.RadoTilt && window.RadoTilt.on; }
+    on(window, 'radotilt', function(){ if (marbleOn()){ if (mouse.x < -900){ mouse.x = cv.clientWidth * .7; mouse.y = cv.clientHeight * .45; } kick(); } });
+    function stepMarble(t){
+      var dt = Math.min(.05, lastStep ? t - lastStep : .016); lastStep = t;
+      if (!marbleOn()) return 0;
+      var T = window.RadoTilt, R = 95, vw = cv.clientWidth, vh = cv.clientHeight;
+      lensTarget = (t - lastScroll < .35) ? 0 : 1;          // при скрол топчето потъва
+      if (!touching){
+        mb.vx += T.x * 2600 * dt; mb.vy += T.y * 2600 * dt;
+        var fr = Math.exp(-1.7 * dt); mb.vx *= fr; mb.vy *= fr;
+        mouse.x += mb.vx * dt; mouse.y += mb.vy * dt;
+        var m = R * .55;
+        if (mouse.x < m){ mouse.x = m; mb.vx = Math.abs(mb.vx) * .55; }
+        if (mouse.x > vw - m){ mouse.x = vw - m; mb.vx = -Math.abs(mb.vx) * .55; }
+        if (mouse.y < m + 60){ mouse.y = m + 60; mb.vy = Math.abs(mb.vy) * .55; }
+        if (mouse.y > vh - m){ mouse.y = vh - m; mb.vy = -Math.abs(mb.vy) * .55; }
+      }
+      return Math.sqrt(mb.vx * mb.vx + mb.vy * mb.vy);
+    }
+    on(window, 'scroll', function(){ lastScroll = now(); if (lens > .01 || pts.length) kick(); }, { passive:true });
+
+    /* ---- автопилот: химикалът сам „проверява“ ---- */
+    var shapes = {
+      check: function(u){ return u < .35 ? [u/.35*.32, .55 + u/.35*.35] : [.32 + (u-.35)/.65*.68, .9 - (u-.35)/.65*.9]; },
+      loop:  function(u){ var a = u * Math.PI * 2.15 - 1.2; return [.5 + Math.cos(a)*.5*(1 + u*.06), .5 + Math.sin(a)*.32]; },
+      wave:  function(u){ return [u, .5 + Math.sin(u * Math.PI * 3) * .12 + u*.08]; }
+    };
+    var queue = [];
+    function scribble(kind, cx, cy, size, t0){
+      var f = shapes[kind], n = kind === 'check' ? 12 : 22, dur = kind === 'check' ? .45 : .8;
+      var w = kind === 'check' ? size*.7 : size*1.4, h = kind === 'wave' ? size*.5 : size*.8;
+      var jit = (Math.random() - .5) * .25;
+      for (var i = 0; i <= n; i++){
+        var u = i / n, q = f(u);
+        var x = (q[0] - .5) * w, y = (q[1] - .5) * h;
+        var rx = x * Math.cos(jit) - y * Math.sin(jit), ry = x * Math.sin(jit) + y * Math.cos(jit);
+        queue.push({ x:cx + rx, y:cy + ry, t:t0 + u*dur, s:i === 0 });
+      }
+    }
+    var nextAuto = now() + 2.5;
+    function autopilot(t){
+      if (reduce || !penOn() || document.hidden) return;
+      if (t - lastHuman < 4 && finePointer) return;
+      if (t - lastScroll < 1.2) { nextAuto = Math.max(nextAuto, t + 1.2); return; }  // не пречи на скрола
+      if (t < nextAuto) return;
+      nextAuto = t + 2.6 + Math.random() * 2.2;
+      var kinds = ['check', 'loop', 'wave', 'check'];
+      var vw = cv.clientWidth, vh = cv.clientHeight;
+      var x = vw < 700 ? vw * (.15 + Math.random()*.7) : (Math.random() < .5 ? vw * (.03 + Math.random()*.12) : vw * (.85 + Math.random()*.12));
+      scribble(kinds[(Math.random()*kinds.length)|0], x, scrollY + vh * (.18 + Math.random()*.64), vw < 700 ? 54 : 70, t);
+    }
+    on(window, 'pointerdown', function(e){
+      if (e.pointerType !== 'touch' || !penOn() || reduce) return;
+      // не драска върху контроли и работни зони (карта, лабиринт, везна, карти)
+      if (e.target.closest && e.target.closest('a,button,input,label,select,textarea,.fx-card,.topbar,.menu-panel,#map,.no-ink')) return;
+      lastHuman = now(); nextAuto = lastHuman + 3;
+      scribble('check', e.clientX, e.clientY + scrollY, 46, now());
+      kick();
+    }, { passive:true });
+
+    /* ---- кадър: ~30 кадъра само докато има мастило/лупа, иначе ~12 за контурите ---- */
+    var raf = 0, t0 = now(), pen = penOn() ? 1 : 0, lastDraw = -1, ACTIVE = 1 / 30 - .002;
+    function frame(){
+      raf = 0;
+      if (dead || document.hidden) return;
+      var t = now();
+      autopilot(t);
+      while (queue.length && queue[0].t <= t){ var q = queue.shift(); addPt(q.x, q.y, q.s, q.t); }
+      while (pts.length && t - pts[0].t > LIFE) pts.shift();
+      var speed = stepMarble(t);
+      lens += (lensTarget - lens) * (reduce ? 1 : .15);
+      var penT = penOn() ? 1 : 0;
+      pen += (penT - pen) * (reduce ? 1 : .15);
+      var active = pts.length > 0 || queue.length > 0 || Math.abs(lens - lensTarget) > .01 || Math.abs(pen - penT) > .01
+        || (lens > .01 && (t - lastHuman < .6 || touching || speed > 4 || Math.abs(lightX - mouse.x) + Math.abs(lightY - mouse.y) > 2));
+      var scrolling = t - lastScroll < .25;
+      var interval = active ? ACTIVE : (scrolling ? 1e9 : 1 / 12);   // по време на скрол без мастило не рисуваме
+      if (force || reduce || t - lastDraw >= interval){
+        force = false; lastDraw = t;
+        var c = pts.length;
+        for (var i = 0; i < c; i++){ var p = pts[i]; buf[i*4] = p.x; buf[i*4+1] = p.y; buf[i*4+2] = t - p.t; buf[i*4+3] = p.s; }
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, dpr);
+        gl.uniform1f(U.uTime, reduce ? 0 : t - t0);
+        gl.uniform1f(U.uScroll, scrollY);
+        gl.uniform2f(U.uMouse, mouse.x, mouse.y);
+        // светлината: от показалеца, иначе бавно обикаля
+        var lt = reduce ? 0 : (t - t0) * .25, vw = cv.clientWidth, vh = cv.clientHeight;
+        var ox = vw * .5 + Math.cos(lt) * vw * .45, oy = vh * .4 + Math.sin(lt) * vh * .35;
+        lightX += ((lens > .05 ? mouse.x : ox) - lightX) * .2; lightY += ((lens > .05 ? mouse.y : oy) - lightY) * .2;
+        gl.uniform2f(U.uLight, lightX, lightY);
+        gl.uniform1f(U.uCross, (touching || marbleOn()) ? 0 : 1);
+        gl.uniform1f(U.uR, finePointer ? 150 : 95);
+        // разтягане според скоростта на топчето
+        var sp = Math.sqrt(mb.vx * mb.vx + mb.vy * mb.vy), st = marbleOn() ? 1 + Math.min(sp / 1600, .45) : 1;
+        gl.uniform3f(U.uSq, sp > 1 ? mb.vx / sp : 1, sp > 1 ? mb.vy / sp : 0, st);
+        // светлината идва „от света“: при наклон на телефона се мести
+        var TT = window.RadoTilt || { x:0, y:0 };
+        gl.uniform2f(U.uLdir, -.45 - TT.x * .7, -.6 - TT.y * .7);
+        gl.uniform1f(U.uLens, lens); gl.uniform1f(U.uPen, pen); gl.uniform1f(U.uLife, LIFE);
+        gl.uniform1i(U.uCount, c); gl.uniform4fv(U.uPts, buf);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      if (!reduce || active) raf = requestAnimationFrame(frame);
+    }
+    function kick(){ if (!dead && !raf && !document.hidden) raf = requestAnimationFrame(frame); }
+    resize(); on(window, 'resize', resize);
+    on(document, 'visibilitychange', function(){ if (!document.hidden){ force = true; kick(); } });
+    var mo = new MutationObserver(function(){ force = true; kick(); });
+    mo.observe(body, { attributes:true, attributeFilter:['class'] });
+    on(cv, 'webglcontextlost', function(e){ e.preventDefault(); dead = true; if (raf){ cancelAnimationFrame(raf); raf = 0; } root.classList.remove('webgl'); cv.style.display = 'none'; });
+
+    live = {
+      cv: cv,
+      teardown: function(){
+        dead = true;
+        ac.abort();                                 // every listener above goes away at once
+        mo.disconnect();
+        if (raf){ cancelAnimationFrame(raf); raf = 0; }
+        var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+        cv.remove();
+        root.classList.remove('webgl');
+        FX.glCount--;
+      }
+    };
+    return cv;
+  }
+
+  function unmount(){ if (!live) return; var l = live; live = null; l.teardown(); }
+
+  FX.register('blueprint', { mount: mount, unmount: unmount });
+})();
+
+</script>
+<script data-inlined="fx/gl-liquid.js">
+/* ==========================================================================
+   WebGL „Течност“ (Liquid) [from variant-B-liquid__radoslav-portfolio__webgl.js]
+   Топли „течни“ петна (теракота, салвия, пясък) с фини топографски линии.
+   Следват мишката/пръста и се движат с превъртането. Под показалеца фонът
+   изпъква като леща, а светлината идва от него (релеф).
+   Ако браузърът няма WebGL, остават CSS петната.
+   Lab changes: RadoFX.register lifecycle, one AbortController, unmount().
+   ========================================================================== */
+(() => {
+  "use strict";
+  const FX = window.RadoFX = window.RadoFX || { variants: {}, glCount: 0, register(n, v) { this.variants[n] = v; } };
+  let live = null;
+
+  function mount() {
+    if (live) return live.cv;
+    const root = document.documentElement;
+    const ac = new AbortController();
+    const on = (t, type, fn, opts = {}) => t.addEventListener(type, fn, { ...opts, signal: ac.signal });
+
+    const cv = document.createElement("canvas");
+    cv.id = "gl-bg";
+    cv.className = "fx-canvas";
+    cv.setAttribute("aria-hidden", "true");
+    document.body.prepend(cv);
+
+    const gl = cv.getContext("webgl", { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: "low-power" });
+    if (!gl) { cv.remove(); return null; }
+    FX.glCount++;
+    let dead = false;
+    const bail = () => { dead = true; ac.abort(); const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); cv.remove(); FX.glCount--; return null; };
+    const deriv = gl.getExtension("OES_standard_derivatives");
+
+    const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+    const fs = (deriv ? "#extension GL_OES_standard_derivatives : enable\n#define HAS_D 1\n" : "") + `
+    precision highp float;
+    uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uScroll; uniform float uHover; uniform vec3 uSq;
+
+    const vec3 BG     = vec3(0.969, 0.937, 0.882); // #f7efe1
+    const vec3 SAGE   = vec3(0.906, 0.925, 0.863); // #e7ecdc
+    const vec3 SAGE2  = vec3(0.835, 0.867, 0.773); // по-наситена салвия
+    const vec3 PEACH  = vec3(0.976, 0.871, 0.776); // топло праскова
+    const vec3 SAND   = vec3(0.953, 0.867, 0.722); // #f3ddb8
+    const vec3 CREAM  = vec3(1.000, 0.973, 0.925); // #fff8ec
+    const vec3 RUST   = vec3(0.576, 0.282, 0.122); // #93481f
+
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){
+      vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
+      return mix(mix(hash(i), hash(i+vec2(1.,0.)), u.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), u.x), u.y);
+    }
+    float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 3; i++){ v += a*noise(p); p = p*2.03 + 17.1; a *= .5; } return v; }
+
+    // меко петно, повтарящо се вертикално (период P), за да има петна по цялата страница
+    float blob(vec2 q, vec2 c, float r, float P){
+      vec2 d = q - c; d.y = mod(d.y + .5*P, P) - .5*P;
+      return exp(-dot(d,d) / (r*r));
+    }
+
+    void main(){
+      float s = min(uRes.x, uRes.y);
+      vec2 p0 = (gl_FragCoord.xy - .5*uRes) / s;
+      vec2 d0 = p0 - uMouse;
+      float sa = dot(d0, uSq.xy);
+      vec2 dq = uSq.xy * (sa / uSq.z) + (d0 - uSq.xy * sa) * sqrt(uSq.z);
+      float bump = exp(-dot(dq,dq) / .055) * (.45 + .55*uHover);
+      vec2 p = uMouse + d0 * (1. - .38*bump);
+      float hw = .5 * uRes.x / s;
+      float t = uTime * .055;
+      vec2 q = p; q.y -= uScroll;
+
+      vec2 w = vec2(fbm(q*1.25 + t), fbm(q*1.25 - t + 5.2)) - .5;
+      q += .32 * w;
+
+      float P = 2.6;
+      float side = max(hw, .62);
+      float b1 = blob(q, vec2( side*.78 + .08*sin(t*1.3),      .55 + .10*cos(t*1.1)), .46, P);
+      float b2 = blob(q, vec2(-side*.86 + .06*cos(t*1.7),     -.35 + .08*sin(t*1.4)), .30, P);
+      float b3 = blob(q, vec2( side*.92 + .07*sin(t*.9 + 2.),  -.85 + .12*cos(t*1.2)), .34, P);
+      float b4 = blob(q, vec2(-side*.70 + .09*cos(t*1.1 + 1.),  .95 + .07*sin(t*1.6)), .38, P);
+      float b5 = blob(q, vec2( side*.10 + .20*sin(t*.7),        .10 + .15*cos(t*.8)), .22, P);
+
+      vec2 m = uMouse; vec2 dm = (p + .32*w) - m;
+      float bm = exp(-dot(dm,dm) / (.075 + .035*uHover)) * (.55 + .45*uHover);
+
+      vec3 col = BG;
+      col = mix(col, SAGE,  clamp(b1*1.30, 0., 1.));
+      col = mix(col, SAGE2, clamp(b1*b1*.45, 0., 1.));
+      col = mix(col, PEACH, clamp(b2*1.20, 0., 1.));
+      col = mix(col, SAND,  clamp(b3*1.10, 0., 1.));
+      col = mix(col, SAGE2, clamp(b4*0.55, 0., 1.));
+      col = mix(col, CREAM, clamp(b5*0.80, 0., 1.));
+      col = mix(col, PEACH, clamp(bm*0.85, 0., 1.));
+
+      float F = b1 + b2 + b3 + .8*b4 + .6*b5 + bm;
+      float k = F * 7.0;
+      float g = abs(fract(k) - .5);
+      #ifdef HAS_D
+        float aa = fwidth(k) * 1.2;
+      #else
+        float aa = .02;
+      #endif
+      float line = 1. - smoothstep(.0, aa, abs(g - .5) - .0);
+      line *= smoothstep(.06, .35, F) * (1. - smoothstep(1.4, 2.2, F));
+      col = mix(col, RUST, line * .10);
+
+      #ifdef HAS_D
+        float Hh = F*.5 + bump*1.4;
+        float K = s * .09;
+        vec3 n = normalize(vec3(-dFdx(Hh)*K, -dFdy(Hh)*K, 1.));
+        vec3 L = normalize(vec3(uMouse - p0, .6));
+        col += (dot(n, L) - L.z) * .22;
+        vec3 hv = normalize(L + vec3(0., 0., 1.));
+        col += max(pow(max(dot(n, hv), 0.), 28.) - pow(hv.z, 28.), 0.) * .35;
+      #endif
+
+      col += (hash(gl_FragCoord.xy + fract(uTime)*91.) - .5) * .016;
+      gl_FragColor = vec4(col, 1.);
+    }`;
+
+    function sh(type, src) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; }
+      return s;
+    }
+    const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+    if (!v || !f) return bail();
+    const pr = gl.createProgram(); gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return bail();
+    gl.useProgram(pr);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = {}; ["uRes","uTime","uMouse","uScroll","uHover","uSq"].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+
+    root.classList.add("webgl");
+
+    let W = 0, H = 0, scale = 1;
+    function resize() {
+      scale = Math.min(window.devicePixelRatio || 1, 1.5) * 0.6;   // меките градиенти не искат пълна резолюция
+      W = Math.max(1, Math.round(cv.clientWidth * scale));
+      H = Math.max(1, Math.round(cv.clientHeight * scale));
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
+    }
+    resize(); on(window, "resize", resize);
+
+    // показалец в шейдърни единици (y нагоре), с плавно догонване
+    const target = { x: .35, y: .15 }, cur = { x: .35, y: .15 };
+    let hover = 0, hoverTarget = 0, lastMove = 0;
+    function toUnits(cx, cy) {
+      const s = Math.min(cv.clientWidth, cv.clientHeight);
+      return { x: (cx - cv.clientWidth / 2) / s, y: -(cy - cv.clientHeight / 2) / s };
+    }
+    on(window, "pointermove", (e) => { const u = toUnits(e.clientX, e.clientY); target.x = u.x; target.y = u.y; hoverTarget = 1; lastMove = performance.now(); }, { passive: true });
+    // топче: при наклон на телефона изпъкването се търкаля; пръстът може да го хвърли
+    const mb = { x: -1, y: -1, vx: 0, vy: 0 };
+    let touching = false, lastTouchT = 0, lastStep = 0;
+    const marbleOn = () => window.RadoTilt && window.RadoTilt.on;
+    const onTouch = (e) => {
+      const t = e.touches && e.touches[0]; if (!t) return;
+      const now = performance.now(), dt = Math.max(8, now - lastTouchT) / 1000;
+      if (touching && e.type === "touchmove") { mb.vx = (t.clientX - mb.x) / dt; mb.vy = (t.clientY - mb.y) / dt; } else { mb.vx = mb.vy = 0; }
+      lastTouchT = now; touching = true; mb.x = t.clientX; mb.y = t.clientY;
+      const u = toUnits(t.clientX, t.clientY); target.x = u.x; target.y = u.y; hoverTarget = 1; lastMove = now;
+    };
+    on(window, "touchstart", onTouch, { passive: true });
+    on(window, "touchmove", onTouch, { passive: true });
+    on(window, "touchend", (e) => { if (!e.touches || !e.touches.length) touching = false; }, { passive: true });
+    on(window, "touchcancel", () => { touching = false; }, { passive: true });
+    function stepMarble(now) {
+      const dt = Math.min(.05, lastStep ? (now - lastStep) / 1000 : .016); lastStep = now;
+      if (!marbleOn()) return;
+      const T = window.RadoTilt, vw = cv.clientWidth, vh = cv.clientHeight, m = 50;
+      if (mb.x < 0) { mb.x = vw * .7; mb.y = vh * .4; }
+      if (!touching) {
+        mb.vx += T.x * 2400 * dt; mb.vy += T.y * 2400 * dt;
+        const fr = Math.exp(-1.7 * dt); mb.vx *= fr; mb.vy *= fr;
+        mb.x += mb.vx * dt; mb.y += mb.vy * dt;
+        if (mb.x < m) { mb.x = m; mb.vx = Math.abs(mb.vx) * .55; }
+        if (mb.x > vw - m) { mb.x = vw - m; mb.vx = -Math.abs(mb.vx) * .55; }
+        if (mb.y < m + 60) { mb.y = m + 60; mb.vy = Math.abs(mb.vy) * .55; }
+        if (mb.y > vh - m) { mb.y = vh - m; mb.vy = -Math.abs(mb.vy) * .55; }
+        const u = toUnits(mb.x, mb.y); target.x = u.x; target.y = u.y;
+      }
+      hoverTarget = 1; lastMove = now;
+    }
+    on(window, "pointerdown", (e) => { const u = toUnits(e.clientX, e.clientY); target.x = u.x; target.y = u.y; hoverTarget = 1; lastMove = performance.now(); }, { passive: true });
+    on(document, "pointerleave", () => { hoverTarget = 0; });
+
+    let running = !document.hidden, t0 = performance.now(), raf = 0, lastDraw = -1e9, sy = 0;
+    const FRAME = 1000 / 30; // 30 кадъра стигат за бавните петна и оставят време за скрола
+    function frame(now) {
+      raf = 0;
+      if (dead) return;
+      if (!reduce && now - lastDraw < FRAME - 2) { if (running) raf = requestAnimationFrame(frame); return; }
+      lastDraw = now;
+      const t = reduce ? 12 : (now - t0) / 1000;
+      if (!reduce && now - lastMove > 2500) {
+        hoverTarget = 0;
+        // без показалец петното бавно се разхожда
+        target.x = Math.sin(t * .23) * .45; target.y = Math.cos(t * .17) * .25;
+      }
+      stepMarble(now);
+      const k = reduce ? 1 : (marbleOn() ? .35 : .06);
+      cur.x += (target.x - cur.x) * k; cur.y += (target.y - cur.y) * k;
+      hover += (hoverTarget - hover) * .05;
+      // плавен паралакс: петната догонват скрола, вместо да се синхронизират кадър по кадър
+      const syT = window.scrollY / Math.min(cv.clientWidth, cv.clientHeight) * .35;
+      sy += (syT - sy) * (reduce ? 1 : .08);
+      gl.uniform2f(U.uRes, W, H);
+      gl.uniform1f(U.uTime, t);
+      gl.uniform2f(U.uMouse, cur.x, cur.y);
+      gl.uniform1f(U.uScroll, sy);
+      gl.uniform1f(U.uHover, hover);
+      const sp = Math.hypot(mb.vx, mb.vy), st = marbleOn() ? 1 + Math.min(sp / 1600, .45) : 1;
+      gl.uniform3f(U.uSq, sp > 1 ? mb.vx / sp : 1, sp > 1 ? -mb.vy / sp : 0, st);   // y нагоре в шейдъра
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (running && !reduce) raf = requestAnimationFrame(frame);
+    }
+    function kick() { if (!dead && !raf) raf = requestAnimationFrame(frame); }
+    kick();
+    if (reduce) { on(window, "scroll", kick, { passive: true }); on(window, "resize", kick); on(window, "pointermove", kick, { passive: true }); }
+    on(document, "visibilitychange", () => {
+      running = !document.hidden;
+      if (running) kick(); else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    });
+    on(cv, "webglcontextlost", (e) => { e.preventDefault(); running = false; dead = true; if (raf) { cancelAnimationFrame(raf); raf = 0; } root.classList.remove("webgl"); cv.style.display = "none"; });
+
+    live = {
+      cv,
+      teardown() {
+        dead = true; running = false;
+        ac.abort();
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext();
+        cv.remove();
+        root.classList.remove("webgl");
+        FX.glCount--;
+      }
+    };
+    return cv;
+  }
+
+  function unmount() { if (!live) return; const l = live; live = null; l.teardown(); }
+
+  FX.register("liquid", { mount, unmount });
+})();
+
+</script>
+<script data-inlined="fx/gl-icons.js">
+/* ---------- WebGL „Икони“ (Icons) [from variant-C-icons__rado-android-apps__webgl.js] ----------
+   • Прозрачен слой зад сайта: едва видима мрежа от заоблени квадратни икони,
+     като на Android екран. Бавно минаващи топли петна (оранжево, кехлибар)
+     ги оцветяват.
+   • Под мишката/пръста иконите се увеличават като лупа и стават релефни
+     бутончета, осветени от показалеца. При наклон на телефона лупата се
+     търкаля и се разтяга, докато се движи.
+   • Слоят не зависи от скрола и се рисува рядко, когато нищо не се движи.
+   Lab changes: RadoFX.register lifecycle, one AbortController, ~30 fps cap, unmount(). */
+(function(){
+  'use strict';
+  var FX = window.RadoFX = window.RadoFX || { variants:{}, glCount:0, register:function(n, v){ this.variants[n] = v; } };
+  var live = null;
+
+  function mount(){
+    if (live) return live.cv;
+    var root = document.documentElement;
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+    var ac = new AbortController();
+    function on(t, type, fn, opts){ opts = opts || {}; opts.signal = ac.signal; t.addEventListener(type, fn, opts); }
+
+    var cv = document.createElement('canvas');
+    cv.id = 'gl-icons'; cv.className = 'fx-canvas'; cv.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(cv, document.body.firstChild);
+    var gl = cv.getContext('webgl', { antialias:false, alpha:true, premultipliedAlpha:true, powerPreference:'low-power' });
+    if (!gl){ cv.remove(); return null; }
+    FX.glCount++;
+    var dead = false;
+    function bail(){ dead = true; ac.abort(); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); FX.glCount--; return null; }
+    var deriv = gl.getExtension('OES_standard_derivatives');
+
+    var vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+    var fs = [
+    deriv ? '#extension GL_OES_standard_derivatives : enable\n#define HAS_D 1' : '',
+    'precision highp float;',
+    'uniform vec2 uRes; uniform float uDpr; uniform float uTime;',
+    'uniform vec2 uMouse; uniform vec2 uLight; uniform float uLens; uniform float uR; uniform vec3 uSq; uniform vec2 uLdir;',
+    'const vec3 BG = vec3(1.,.980,.953);',        // cream #fffaf3
+    'const vec3 TILE = vec3(.906,.898,.894);',    // stone-200
+    'const vec3 BRAND = vec3(.957,.333,.071);',   // brand-500
+    'const vec3 AMBER = vec3(.988,.827,.302);',   // amber-300
+    'const vec3 INK = vec3(.110,.098,.090);',     // stone-900
+    'const vec3 EDGE = vec3(.996,.788,.659);',    // brand-200
+    'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }',
+    'float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);',
+    '  return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x), mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),u.x), u.y); }',
+    'float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<3;i++){ v+=a*noise(p); p=p*2.02+11.3; a*=.5; } return v; }',
+    'vec4 over(vec4 d, vec3 c, float a){ return vec4(c*a + d.rgb*(1.-a), a + d.a*(1.-a)); }',
+    'void main(){',
+    '  float px = 1./uDpr;',
+    '  vec2 v = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr;',
+    '  vec4 o = vec4(0.);',
+    '  vec2 dm = v - uMouse;',
+    '  float sa = dot(dm, uSq.xy);',
+    '  vec2 dq = uSq.xy * (sa / uSq.z) + (dm - uSq.xy * sa) * sqrt(uSq.z);',
+    '  float rr = length(dq), R = uR, f = min(rr / R, 1.);',
+    '  float inside = uLens > .01 ? 1. - smoothstep(R - 2., R, rr) : 0.;',
+    '  float mag = mix(1., .5 + .5*f*f, uLens * step(rr, R));',
+    '  vec2 g = uMouse + dm * mag;',
+    '  vec3 dn = normalize(vec3(dq / R * 1.15, sqrt(max(1. - f*f, 0.)) + .05));',
+    '  vec3 Ld = normalize(vec3(uLdir, .66));',
+    '  if (inside > 0.){',
+    '    o = over(o, mix(BG, vec3(1.), .6), inside);',
+    '    float ds = (dot(dn, Ld) - Ld.z) * uLens;',
+    '    o = over(o, vec3(1.), inside * clamp(ds*.9, 0., .5));',
+    '    o = over(o, BRAND, inside * clamp(-ds*.22, 0., .08));',
+    '  }',
+    // иконите: клетка 46px, заоблен квадрат (суперелипса)
+    '  float cell = 46.;',
+    '  vec2 id = floor(g / cell);',
+    '  vec2 lc = (fract(g / cell) - .5) * cell;',
+    '  float t = uTime;',
+    '  float warm = smoothstep(.48, .78, fbm(id * cell / 420. + vec2(t*.025, -t*.018)));',
+    '  float amber = smoothstep(.5, .8, fbm(id * cell / 360. - vec2(t*.02, t*.015) + 9.));',
+    '  float grow = 1. + .5 * (1. - f*f) * uLens * step(rr, R);',
+    '  float hs = 9.5 * grow;',
+    '  vec2 a = abs(lc);',
+    '  float sq = pow(pow(a.x, 4.) + pow(a.y, 4.), .25);',
+    '  float cov = 1. - smoothstep(hs - px*mag, hs + px*mag, sq);',
+    '  vec3 tc = mix(TILE, BRAND, warm * .55);',
+    '  tc = mix(tc, AMBER, amber * (1. - warm) * .6);',
+    '  float al = .28 + warm * .22 + amber * .12;',
+    // релеф: всяка икона е бутонче, осветено от показалеца
+    '  vec2 ldir = normalize(uLight - v + vec2(1e-3));',
+    '  float e = clamp(sq / hs, 0., 1.);',
+    '  vec2 slope = lc / max(sq, .01) * smoothstep(.55, 1., e);',
+    '  float lit = dot(slope, ldir);',
+    '  float big = smoothstep(9.6, 13., hs);',
+    '  tc = mix(tc, tc * .7, clamp(-lit, 0., 1.) * (.35 + big*.5));',
+    '  tc = mix(tc, vec3(1.), clamp(lit, 0., 1.) * (.25 + big*.5));',
+    '  al = mix(al, .95, big);',
+    '  o = over(o, tc, cov * al);',
+    '  if (inside > 0.){',
+    '    float sp = pow(max(dot(dn, normalize(Ld + vec3(0.,0.,1.))), 0.), 40.);',
+    '    o = over(o, vec3(1.), inside * sp * .55 * uLens);',
+    '    float rim = 1. - smoothstep(.5, .5 + px*1.5, abs(rr - R + 1.));',
+    '    o = over(o, EDGE, inside * rim * .8 * uLens);',
+    '  }',
+    '  float outer = (uLens > .01 ? smoothstep(R + 22., R, rr) : 0.) * (1. - inside);',
+    '  float side = clamp(dot(dm / max(length(dm), 1.), vec2(.6, .8)), 0., 1.);',
+    '  o = over(o, INK, outer * (.03 + side * .08) * uLens);',
+    '  gl_FragColor = o;',
+    '}'].join('\n');
+
+    function sh(t, s){ var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)){ console.warn(gl.getShaderInfoLog(o)); return null; } return o; }
+    var a = sh(gl.VERTEX_SHADER, vs), b = sh(gl.FRAGMENT_SHADER, fs);
+    if (!a || !b) return bail();
+    var pr = gl.createProgram(); gl.attachShader(pr, a); gl.attachShader(pr, b); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return bail();
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    var U = {}; ['uRes','uDpr','uTime','uMouse','uLight','uLens','uR','uSq','uLdir'].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
+    gl.clearColor(0, 0, 0, 0);
+    root.classList.add('webgl');
+
+    var W = 0, H = 0, dpr = 1, force = true;
+    function resize(){
+      dpr = Math.min(window.devicePixelRatio || 1, fine ? 1.5 : 1);
+      W = Math.max(1, Math.round(cv.clientWidth * dpr)); H = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
+      force = true; kick();
+    }
+    function now(){ return performance.now() / 1000; }
+
+    var mouse = { x:-999, y:-999 }, lens = 0, lensTarget = 0, lastHuman = -10, lastScroll = -10;
+    var touching = false, lastTouchT = 0, mb = { vx:0, vy:0 }, lightX = -999, lightY = -999;
+    function marbleOn(){ return !fine && window.RadoTilt && window.RadoTilt.on; }
+
+    on(window, 'pointermove', function(e){
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      lastHuman = now(); mouse.x = e.clientX; mouse.y = e.clientY; lensTarget = 1; kick();
+    }, { passive:true });
+    on(document, 'mouseleave', function(){ lensTarget = 0; kick(); });
+    function onTouch(e){
+      var tt = e.touches && e.touches[0]; if (!tt) return;
+      var t = now(), dt = Math.max(.008, t - lastTouchT);
+      if (touching && e.type === 'touchmove'){ mb.vx = (tt.clientX - mouse.x) / dt; mb.vy = (tt.clientY - mouse.y) / dt; } else { mb.vx = mb.vy = 0; }
+      lastTouchT = t; lastHuman = t; touching = true; mouse.x = tt.clientX; mouse.y = tt.clientY; lensTarget = 1; kick();
+    }
+    on(window, 'touchstart', onTouch, { passive:true });
+    on(window, 'touchmove', onTouch, { passive:true });
+    function endTouch(e){ if (!e.touches || !e.touches.length){ touching = false; if (!marbleOn()) lensTarget = 0; kick(); } }
+    on(window, 'touchend', endTouch, { passive:true });
+    on(window, 'touchcancel', endTouch, { passive:true });
+    on(window, 'scroll', function(){ lastScroll = now(); }, { passive:true });
+    on(window, 'radotilt', function(){
+      if (!marbleOn()) return;
+      if (mouse.x < -900){ mouse.x = cv.clientWidth * .72; mouse.y = cv.clientHeight * .4; }
+      lensTarget = 1; kick();
+    });
+
+    var lastStep = 0;
+    function stepMarble(t){
+      var dt = Math.min(.05, lastStep ? t - lastStep : .016); lastStep = t;
+      if (!marbleOn() || touching) return;
+      var T = window.RadoTilt, vw = cv.clientWidth, vh = cv.clientHeight, m = 46;
+      mb.vx += T.x * 2400 * dt; mb.vy += T.y * 2400 * dt;
+      var fr = Math.exp(-1.7 * dt); mb.vx *= fr; mb.vy *= fr;
+      mouse.x += mb.vx * dt; mouse.y += mb.vy * dt;
+      if (mouse.x < m){ mouse.x = m; mb.vx = Math.abs(mb.vx) * .55; }
+      if (mouse.x > vw - m){ mouse.x = vw - m; mb.vx = -Math.abs(mb.vx) * .55; }
+      if (mouse.y < m + 20){ mouse.y = m + 20; mb.vy = Math.abs(mb.vy) * .55; }
+      if (mouse.y > vh - m){ mouse.y = vh - m; mb.vy = -Math.abs(mb.vy) * .55; }
+    }
+
+    var raf = 0, t0 = now(), lastDraw = -1, ACTIVE = 1 / 30 - .002;
+    function frame(){
+      raf = 0;
+      if (dead || document.hidden) return;
+      var t = now();
+      stepMarble(t);
+      lens += (lensTarget - lens) * (reduce ? 1 : .15);
+      var vw = cv.clientWidth, vh = cv.clientHeight, lt = reduce ? 0 : (t - t0) * .25;
+      var ltx = lens > .05 ? mouse.x : vw * .5 + Math.cos(lt) * vw * .45;
+      var lty = lens > .05 ? mouse.y : vh * .4 + Math.sin(lt) * vh * .35;
+      if (lightX < -900){ lightX = ltx; lightY = lty; }
+      lightX += (ltx - lightX) * .2; lightY += (lty - lightY) * .2;
+      var speed = Math.sqrt(mb.vx * mb.vx + mb.vy * mb.vy);
+      var active = Math.abs(lens - lensTarget) > .01 || (lens > .01 && (t - lastHuman < .6 || touching || speed > 4)) || Math.abs(lightX - ltx) + Math.abs(lightY - lty) > 2;
+      var scrolling = t - lastScroll < .25;
+      var interval = active ? ACTIVE : (scrolling ? 1e9 : 1 / 12);
+      if (force || reduce || t - lastDraw >= interval){
+        force = false; lastDraw = t;
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uDpr, dpr);
+        gl.uniform1f(U.uTime, reduce ? 0 : t - t0);
+        gl.uniform2f(U.uMouse, mouse.x, mouse.y);
+        gl.uniform2f(U.uLight, lightX, lightY);
+        gl.uniform1f(U.uLens, lens);
+        gl.uniform1f(U.uR, fine ? 140 : 90);
+        var st = marbleOn() ? 1 + Math.min(speed / 1600, .45) : 1;
+        gl.uniform3f(U.uSq, speed > 1 ? mb.vx / speed : 1, speed > 1 ? mb.vy / speed : 0, st);
+        var T = window.RadoTilt || { x:0, y:0 };
+        gl.uniform2f(U.uLdir, -.45 - T.x * .7, -.6 - T.y * .7);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      if (!reduce || active) raf = requestAnimationFrame(frame);
+    }
+    function kick(){ if (!dead && !raf && !document.hidden) raf = requestAnimationFrame(frame); }
+    resize(); on(window, 'resize', resize);
+    on(document, 'visibilitychange', function(){ if (!document.hidden){ force = true; kick(); } });
+    on(cv, 'webglcontextlost', function(e){ e.preventDefault(); dead = true; if (raf){ cancelAnimationFrame(raf); raf = 0; } root.classList.remove('webgl'); cv.style.display = 'none'; });
+
+    live = {
+      cv: cv,
+      teardown: function(){
+        dead = true;
+        ac.abort();
+        if (raf){ cancelAnimationFrame(raf); raf = 0; }
+        var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+        cv.remove();
+        root.classList.remove('webgl');
+        FX.glCount--;
+      }
+    };
+    return cv;
+  }
+
+  function unmount(){ if (!live) return; var l = live; live = null; l.teardown(); }
+
+  FX.register('icons', { mount: mount, unmount: unmount });
+})();
+
+</script>
+<script data-inlined="fx/fx-manager.js">
+/* ---------- RadoFX manager ----------
+   • Owns the variant lifecycle: exactly one WebGL context at a time.
+     Switch = old canvas fades out (220ms) → unmount (rAF cancelled, listeners
+     aborted, context lost, canvas removed) → new variant mounts and fades in (400ms).
+   • html[data-fx] re-skins the UI through CSS tokens; choice saved as "rado-fx".
+   • Segmented control (radiogroup + arrow keys), red-pen switch, BG/EN toggle,
+     mobile bottom-sheet menu, hero text reveal, small i18n helper for app scripts. */
+(function () {
+  'use strict';
+  var FX = window.RadoFX = window.RadoFX || { variants: {}, glCount: 0, register: function (n, v) { this.variants[n] = v; } };
+  var html = document.documentElement, body = document.body;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NAMES = ['blueprint', 'liquid', 'icons'];
+
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+  function emit(name, detail) { window.dispatchEvent(new CustomEvent(name, { detail: detail })); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  /* ================= i18n ================= */
+  FX.lang = function () { return html.lang === 'en' ? 'en' : 'bg'; };
+  FX.t = function (bg, en) { return FX.lang() === 'en' ? en : bg; };
+  function applyI18n(root) {
+    var en = FX.lang() === 'en';
+    $$('[data-i18n]', root).forEach(function (el) {
+      el.getAttribute('data-i18n').split(';').forEach(function (pair) {
+        var i = pair.indexOf(':'); if (i < 0) return;
+        var attr = pair.slice(0, i).trim(), vals = pair.slice(i + 1).split('|');
+        el.setAttribute(attr, (en ? vals[1] : vals[0]) || vals[0]);
+      });
+    });
+    var title = html.getAttribute(en ? 'data-title-en' : 'data-title-bg');
+    if (title) document.title = title;
+  }
+  FX.applyI18n = applyI18n;
+  function setLang(l, save) {
+    html.lang = l === 'en' ? 'en' : 'bg';
+    if (save) store('rado-lang', html.lang);
+    applyI18n();
+    emit('radolang', { lang: html.lang });
+  }
+
+  /* ================= variant lifecycle ================= */
+  var active = null;        // { name, impl, cv }
+  var leaving = null;       // variant fading out, still holds its context
+  var token = 0;
+  function log(what) {
+    if (window.console && console.info) console.info('[RadoFX] ' + what + ' · live WebGL contexts: ' + FX.glCount);
+  }
+  function killLeaving() {
+    if (!leaving) return;
+    var l = leaving; leaving = null;
+    l.impl.unmount(); log('unmounted ' + l.name);
+  }
+  function mountVariant(name) {
+    var impl = FX.variants[name]; if (!impl) return;
+    var cv = null;
+    try { cv = impl.mount(); } catch (err) { console.warn('[RadoFX] mount failed', err); }
+    if (!cv) { log(name + ' unavailable (CSS fallback)'); return; }
+    active = { name: name, impl: impl, cv: cv };
+    log('mounted ' + name);
+    if (reduce) { cv.classList.add('is-in'); return; }
+    void cv.offsetWidth;                                   // commit opacity 0 before fading in
+    requestAnimationFrame(function () { cv.classList.add('is-in'); });
+  }
+  function setVariant(name, opts) {
+    opts = opts || {};
+    if (NAMES.indexOf(name) < 0) name = 'blueprint';
+    var my = ++token;
+    html.setAttribute('data-fx', name);
+    if (opts.save) store('rado-fx', name);
+    syncSeg();
+    emit('radofx', { name: name });
+    if (active && active.name === name) return;
+    killLeaving();                                         // a fade still in progress is cut short: never 2 contexts
+    var prev = active; active = null;
+    if (!prev) { mountVariant(name); return; }
+    if (reduce || opts.instant) { prev.impl.unmount(); log('unmounted ' + prev.name); mountVariant(name); return; }
+    leaving = prev;
+    prev.cv.classList.remove('is-in'); prev.cv.classList.add('is-out');
+    setTimeout(function () {
+      if (leaving === prev) killLeaving();
+      if (my === token && !active) mountVariant(name);
+    }, 230);
+  }
+  FX.set = function (name) { setVariant(name, { save: true }); };
+  FX.current = function () { return html.getAttribute('data-fx'); };
+  FX.stats = function () { return { variant: FX.current(), mounted: active && active.name, contexts: FX.glCount, canvases: document.querySelectorAll('canvas.fx-canvas').length }; };
+  FX.css = function (prop) { return getComputedStyle(html).getPropertyValue(prop).trim(); };
+
+  /* ================= segmented control ================= */
+  var seg = document.querySelector('.seg');
+  var segBtns = seg ? $$('[role="radio"]', seg) : [];
+  function syncSeg() {
+    var cur = html.getAttribute('data-fx');
+    segBtns.forEach(function (b) {
+      var on = b.getAttribute('data-fx-set') === cur;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+  segBtns.forEach(function (b, i) {
+    b.addEventListener('click', function () { FX.set(b.getAttribute('data-fx-set')); });
+    b.addEventListener('keydown', function (e) {
+      var k = e.key, n = segBtns.length, j = -1;
+      if (k === 'ArrowRight' || k === 'ArrowDown') j = (i + 1) % n;
+      else if (k === 'ArrowLeft' || k === 'ArrowUp') j = (i - 1 + n) % n;
+      else if (k === 'Home') j = 0;
+      else if (k === 'End') j = n - 1;
+      if (j < 0) return;
+      e.preventDefault();
+      segBtns[j].focus();
+      FX.set(segBtns[j].getAttribute('data-fx-set'));      // radio: selection follows focus
+    });
+  });
+
+  /* ================= red pen ================= */
+  var penBtn = document.querySelector('.pen-switch');
+  function setPen(on, save) {
+    html.setAttribute('data-pen', on ? 'on' : 'off');
+    body.classList.toggle('pen-off', !on);                 // blueprint shader watches body.pen-off
+    if (penBtn) penBtn.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (save) store('rado-pen', on ? 'on' : 'off');
+  }
+  if (penBtn) penBtn.addEventListener('click', function () { setPen(html.getAttribute('data-pen') !== 'on', true); });
+
+  /* ================= language ================= */
+  var langBtn = document.querySelector('.lang-btn');
+  if (langBtn) langBtn.addEventListener('click', function () { setLang(FX.lang() === 'bg' ? 'en' : 'bg', true); });
+
+  /* ================= nav + mobile sheet ================= */
+  var page = body.getAttribute('data-page');
+  $$('.nav a').forEach(function (a) { if (a.getAttribute('data-page') === page) a.setAttribute('aria-current', 'page'); });
+
+  var menuBtn = document.querySelector('.menu-btn'), panel = document.getElementById('menu-panel'), scrim = document.querySelector('.sheet-scrim');
+  var sheetMQ = window.matchMedia('(max-width: 1180px)');
+  function sheetOpen() { return panel && panel.classList.contains('open'); }
+  function focusables() { return $$('a[href],button:not([disabled]),input,[tabindex="0"]', panel).filter(function (el) { return el.offsetParent !== null; }); }
+  function openSheet() {
+    panel.classList.add('open'); menuBtn.setAttribute('aria-expanded', 'true');
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true');
+    scrim.hidden = false; requestAnimationFrame(function () { scrim.classList.add('show'); });
+    var f = focusables()[0]; if (f) setTimeout(function () { f.focus(); }, 60);
+  }
+  function closeSheet(returnFocus) {
+    if (!sheetOpen()) return;
+    panel.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
+    panel.removeAttribute('role'); panel.removeAttribute('aria-modal');
+    scrim.classList.remove('show'); setTimeout(function () { if (!sheetOpen()) scrim.hidden = true; }, 300);
+    if (returnFocus) menuBtn.focus();
+  }
+  if (menuBtn && panel && scrim) {
+    menuBtn.addEventListener('click', function () { sheetOpen() ? closeSheet(true) : openSheet(); });
+    scrim.addEventListener('click', function () { closeSheet(true); });
+    document.addEventListener('keydown', function (e) {
+      if (!sheetOpen()) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(true); return; }
+      if (e.key !== 'Tab') return;
+      var f = focusables(); if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    $$('.nav a', panel).forEach(function (a) { a.addEventListener('click', function () { closeSheet(false); }); });
+    var onMQ = function () { if (!sheetMQ.matches) closeSheet(false); };
+    if (sheetMQ.addEventListener) sheetMQ.addEventListener('change', onMQ); else sheetMQ.addListener(onMQ);
+  }
+
+  /* ================= text reveal ================= */
+  function reveal(el) {
+    var i = 0;
+    function walk(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+        if (child.nodeType === 3) {
+          var frag = document.createDocumentFragment();
+          child.textContent.split(/(\s+)/).forEach(function (part) {
+            if (!part) return;
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+            var w = document.createElement('span'), inner = document.createElement('span');
+            w.className = 'rw'; inner.textContent = part; inner.style.setProperty('--i', i++);
+            w.appendChild(inner); frag.appendChild(w);
+          });
+          child.parentNode.replaceChild(frag, child);
+        } else if (child.nodeType === 1) {
+          if (child.hasAttribute('lang')) { var keep = i; i = 0; walk(child); i = keep; }   // each language starts at 0
+          else walk(child);
+        }
+      });
+    }
+    walk(el);
+  }
+  if (!reduce) $$('[data-reveal]').forEach(reveal);
+
+  /* ================= boot ================= */
+  setPen(html.getAttribute('data-pen') !== 'off', false);
+  applyI18n();
+  setVariant(html.getAttribute('data-fx') || html.getAttribute('data-fx-default') || 'blueprint', { instant: true });
+})();
+
+</script>
+<script>
+    const t = (bg, en) => RadoFX.t(bg, en);
+
+    // ---------------- State ----------------
+    // Two plain arrays of {lat, lng} objects. The ORDER of polygonPoints matters:
+    // it is the order in which the edges are drawn (point i -> point i+1, last -> first).
+    const polygonPoints = [];
+    const testPoints = [];
+    let activeTab = 'polygon';
+
+    // Marker colours follow the active variant (CSS tokens).
+    let C = {};
+    function readColors() {
+        C = { accent: RadoFX.css('--accent'), surface: RadoFX.css('--surface'), ok: RadoFX.css('--ok'), bad: RadoFX.css('--bad') };
+    }
+    readColors();
+
+    // ---------------- Map setup ----------------
+    const map = L.map('map').setView([42.6977, 23.3219], 13); // Sofia, Bulgaria
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 20,
+        subdomains: 'abcd',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+    }).addTo(map);
+
+    // One polygon shape that we update instead of recreating.
+    const polygonLayer = L.polygon([], {
+        color: C.accent, weight: 2.5, fillColor: C.accent, fillOpacity: 0.14,
+        interactive: false // clicks inside the polygon go straight to the map
+    }).addTo(map);
+    const vertexLayer = L.layerGroup().addTo(map); // numbered vertex dots
+    const testLayer = L.layerGroup().addTo(map);   // coloured test-point markers
+
+    const round = n => +n.toFixed(6);
+
+    // A click adds a point to whichever list belongs to the active tab.
+    map.on('click', e => {
+        const point = { lat: round(e.latlng.lat), lng: round(e.latlng.lng) };
+        if (activeTab === 'polygon') {
+            polygonPoints.push(point);
+            onPolygonChanged();
+        } else {
+            testPoints.push(point);
+            renderTestPoints();
+        }
+    });
+
+    // ---------------- Point-in-polygon (ray casting) ----------------
+    // Idea: shoot a horizontal ray from the point to the right (towards +infinity)
+    // and count how many polygon edges it crosses.
+    //   odd number of crossings  -> the point is INSIDE
+    //   even number of crossings -> the point is OUTSIDE
+    // We treat lng as x and lat as y (fine for small areas like a city).
+    function isPointInPolygon(point, polygon) {
+        if (polygon.length < 3) return false; // fewer than 3 points is not an area
+
+        const x = point.lng;
+        const y = point.lat;
+        let inside = false;
+
+        // Walk every edge (j -> i). j starts at the LAST vertex, so the first
+        // edge checked is the closing edge last -> first.
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+            const xi = polygon[i].lng, yi = polygon[i].lat;
+            const xj = polygon[j].lng, yj = polygon[j].lat;
+
+            // 1) The edge must straddle the ray's horizontal line: one end above y, the other not.
+            //    (Using > on both sides also makes vertices exactly on the line count once, not twice.)
+            const straddles = (yi > y) !== (yj > y);
+
+            if (straddles) {
+                // 2) Find the x where the edge crosses the horizontal line through y
+                //    (linear interpolation along the edge).
+                const crossX = xi + (y - yi) * (xj - xi) / (yj - yi);
+
+                // 3) Only crossings to the RIGHT of the point are on our ray.
+                if (x < crossX) {
+                    inside = !inside; // each crossing flips inside/outside
+                }
+            }
+        }
+        return inside;
+    }
+
+    // ---------------- Polygon rendering ----------------
+    function onPolygonChanged() {
+        renderPolygon();
+        renderTestPoints(); // the polygon changed -> every test point must be recoloured
+    }
+
+    function renderPolygon() {
+        // map() converts our {lat, lng} objects to the [lat, lng] pairs Leaflet expects.
+        polygonLayer.setLatLngs(polygonPoints.map(p => [p.lat, p.lng]));
+        polygonLayer.setStyle({ color: C.accent, fillColor: C.accent });
+
+        vertexLayer.clearLayers();
+        polygonPoints.forEach((p, i) => {
+            L.circleMarker([p.lat, p.lng], {
+                radius: 6, color: C.accent, weight: 2.5, fillColor: C.surface, fillOpacity: 1
+            })
+                .bindTooltip(String(i + 1), { permanent: true, direction: 'top', offset: [0, -7], className: 'vertex-label' })
+                .addTo(vertexLayer);
+        });
+
+        document.getElementById('polyCount').textContent = polygonPoints.length;
+        document.getElementById('statVerts').textContent = polygonPoints.length;
+        const tbody = document.getElementById('polyTable');
+        tbody.innerHTML = '';
+
+        if (polygonPoints.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="empty">${t('Още няма точки. Кликни върху картата.', 'No points yet. Click on the map.')}</td></tr>`;
+            return;
+        }
+
+        polygonPoints.forEach((p, i) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td class="idx">${i + 1}</td><td class="num">${p.lat}</td><td class="num">${p.lng}</td>`;
+            const td = document.createElement('td');
+            td.className = 'actions';
+            td.append(
+                makeButton(ICON.up, t(`Премести точка ${i + 1} нагоре`, `Move point ${i + 1} up`), i === 0, () => swap(i, i - 1, 'up')),
+                makeButton(ICON.down, t(`Премести точка ${i + 1} надолу`, `Move point ${i + 1} down`), i === polygonPoints.length - 1, () => swap(i, i + 1, 'down')),
+                makeButton(ICON.remove, t(`Премахни точка ${i + 1}`, `Remove point ${i + 1}`), false, () => {
+                    polygonPoints.splice(i, 1); // remove 1 element at index i
+                    onPolygonChanged();
+                    announce(t(`Точка ${i + 1} е премахната.`, `Point ${i + 1} removed.`));
+                    refocus('#polyTable', i, 'remove');
+                }, 'btn-danger', 'remove')
+            );
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        });
+    }
+
+    // Up/Down: swap two neighbours using array destructuring.
+    function swap(a, b, dir) {
+        [polygonPoints[a], polygonPoints[b]] = [polygonPoints[b], polygonPoints[a]];
+        onPolygonChanged();
+        refocus('#polyTable', b, dir);
+    }
+
+    // After a re-render, put keyboard focus back on the matching button so keyboard users keep their place.
+    function refocus(tbodySel, row, role) {
+        const rows = document.querySelectorAll(tbodySel + ' tr');
+        if (!rows.length) return;
+        const tr = rows[Math.min(row, rows.length - 1)];
+        const btn = tr.querySelector(`[data-role="${role}"]:not(:disabled)`) || tr.querySelector('button:not(:disabled)');
+        if (btn) btn.focus();
+    }
+
+    const ICON = {
+        up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+        down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+        remove: '<path d="M6 6l12 12M18 6 6 18"/>'
+    };
+    function makeButton(icon, label, disabled, onClick, extraClass = '', role = '') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-icon btn-ghost ' + extraClass;
+        btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`;
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        btn.disabled = disabled;
+        btn.dataset.role = role || (icon === ICON.up ? 'up' : icon === ICON.down ? 'down' : 'remove');
+        btn.addEventListener('click', onClick);
+        return btn;
+    }
+
+    // ---------------- Test points rendering ----------------
+    const live = document.getElementById('pipLive');
+    let ready = false; // no announcement for the initial render
+    function announce(msg) { if (ready) live.textContent = msg; }
+
+    function renderTestPoints() {
+        testLayer.clearLayers();
+        document.getElementById('testCount').textContent = testPoints.length;
+        const tbody = document.getElementById('testTable');
+        tbody.innerHTML = '';
+        let inCount = 0;
+
+        if (testPoints.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="empty">${t('Още няма тестови точки. Кликни върху картата.', 'No test points yet. Click on the map.')}</td></tr>`;
+        }
+
+        testPoints.forEach((p, i) => {
+            const inside = isPointInPolygon(p, polygonPoints);
+            if (inside) inCount++;
+            const color = inside ? C.ok : C.bad;
+
+            L.circleMarker([p.lat, p.lng], {
+                radius: 9, color: '#fff', weight: 2.5, fillColor: color, fillOpacity: 1
+            })
+                .bindTooltip(t(`Тест №${i + 1}: ${inside ? 'вътре' : 'вън'}`, `Test #${i + 1}: ${inside ? 'inside' : 'outside'}`))
+                .addTo(testLayer);
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td class="idx">${i + 1}</td><td class="num">${p.lat}</td><td class="num">${p.lng}</td>
+                <td><span class="badge ${inside ? 'ok' : 'bad'}">${inside ? t('Вътре', 'Inside') : t('Вън', 'Outside')}</span></td>`;
+            const td = document.createElement('td');
+            td.className = 'actions';
+            td.append(makeButton(ICON.remove, t(`Премахни тестова точка ${i + 1}`, `Remove test point ${i + 1}`), false, () => {
+                testPoints.splice(i, 1);
+                renderTestPoints();
+                refocus('#testTable', i, 'remove');
+            }, 'btn-danger', 'remove'));
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        });
+
+        const outCount = testPoints.length - inCount;
+        document.getElementById('statIn').textContent = inCount;
+        document.getElementById('statOut').textContent = outCount;
+        announce(t(`Вътре: ${inCount}, вън: ${outCount}. Полигонът има ${polygonPoints.length} ${polygonPoints.length === 1 ? 'връх' : 'върха'}.`,
+                   `Inside: ${inCount}, outside: ${outCount}. The polygon has ${polygonPoints.length} point${polygonPoints.length === 1 ? '' : 's'}.`));
+    }
+
+    // ---------------- Tabs (WAI-ARIA tabs, arrow keys) ----------------
+    const tabs = [...document.querySelectorAll('.tab')];
+    function selectTab(tab, focus) {
+        activeTab = tab.dataset.tab;
+        tabs.forEach(tb => {
+            const on = tb === tab;
+            tb.setAttribute('aria-selected', on ? 'true' : 'false');
+            tb.tabIndex = on ? 0 : -1;
+            document.getElementById(tb.getAttribute('aria-controls')).hidden = !on;
+        });
+        if (focus) tab.focus();
+    }
+    tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', e => {
+            let j = -1;
+            if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+            if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+            if (e.key === 'Home') j = 0;
+            if (e.key === 'End') j = tabs.length - 1;
+            if (j < 0) return;
+            e.preventDefault();
+            selectTab(tabs[j], true);
+        });
+    });
+
+    // ---------------- Mobile bottom sheet ----------------
+    const side = document.getElementById('side');
+    const sheetToggle = document.getElementById('sheetToggle');
+    sheetToggle.addEventListener('click', () => {
+        const open = !side.classList.contains('expanded');
+        side.classList.toggle('expanded', open);
+        sheetToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    // ---------------- Toolbar buttons ----------------
+    document.getElementById('clearPolyBtn').addEventListener('click', () => {
+        polygonPoints.length = 0; // empties the array in place
+        onPolygonChanged();
+    });
+    document.getElementById('clearTestBtn').addEventListener('click', () => {
+        testPoints.length = 0;
+        renderTestPoints();
+    });
+
+    // ---------------- "View as Array" modal ----------------
+    const modal = document.getElementById('modal');
+    const jsonOutput = document.getElementById('jsonOutput');
+    const copiedMsg = document.getElementById('copiedMsg');
+    const viewBtn = document.getElementById('viewArrayBtn');
+
+    viewBtn.addEventListener('click', () => {
+        // Produces [{"lat":…,"lng":…}, …] - one object per line for readability.
+        jsonOutput.value = '[\n' + polygonPoints.map(p => '  ' + JSON.stringify(p)).join(',\n') + '\n]';
+        if (polygonPoints.length === 0) jsonOutput.value = '[]';
+        copiedMsg.textContent = '';
+        modal.hidden = false;
+        jsonOutput.focus();
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(jsonOutput.value);
+        } catch {
+            // Fallback for browsers that block the Clipboard API (e.g. some file:// pages).
+            jsonOutput.select();
+            document.execCommand('copy');
+        }
+        copiedMsg.textContent = t('Копирано в клипборда', 'Copied to clipboard');
+    });
+
+    const closeModal = () => {
+        if (modal.hidden) return;
+        modal.hidden = true;
+        viewBtn.focus();
+    };
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    document.addEventListener('keydown', e => {
+        if (modal.hidden) return;
+        if (e.key === 'Escape') closeModal();
+        if (e.key === 'Tab') { // keep focus inside the dialog
+            const f = [...modal.querySelectorAll('textarea,button')];
+            const first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+    });
+
+    // Re-skin markers when the variant changes; re-translate on language change.
+    window.addEventListener('radofx', () => { readColors(); onPolygonChanged(); });
+    window.addEventListener('radolang', () => onPolygonChanged());
+
+    // Initial render
+    renderPolygon();
+    renderTestPoints();
+    ready = true;
+</script>
+</body>
+</html>
